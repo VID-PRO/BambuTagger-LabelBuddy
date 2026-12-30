@@ -119,6 +119,9 @@ bool fetchText(const char* url, String& out, char* err, size_t errLen) {
       if (!ok) setError(err, errLen, "Serverantwort ist leer");
     }
     http.end();
+    // HTTPClient does not own the WiFiClient: stop() releases the mbedTLS
+    // context and buffers before the next HTTPS connection is opened.
+    client.stop();
   }
   return ok;
 }
@@ -212,7 +215,7 @@ bool runUpdate(char* err, size_t errLen) {
   snprintf(status, sizeof(status), "Lade firmware.bin v%s (%u kB)...", s_latestVersion,
            static_cast<unsigned>((s_firmwareSize + 1023) / 1024));
   setProgress(1, status);
-  logPrintf("OTA: %s", status);
+  logPrintf("OTA: %s (Heap %u Byte)", status, static_cast<unsigned>(ESP.getFreeHeap()));
 
   bool ok = false;
   char detail[128] = {0};
@@ -330,6 +333,7 @@ bool runUpdate(char* err, size_t errLen) {
         }
       }
       http.end();
+      client.stop();
     }
   }
 
