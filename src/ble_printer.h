@@ -22,6 +22,10 @@ class BlePrinter {
   void requestStatus();
   void idlePoll();
 
+  // Releases the NimBLE host and BT controller memory before a large OTA
+  // download. BLE stays off until the next reboot.
+  void shutdownForOta();
+
   // NimBLE callbacks (public because the static trampolines need access).
   void handleDisconnect();
   void handleNotify(const uint8_t* data, size_t len);

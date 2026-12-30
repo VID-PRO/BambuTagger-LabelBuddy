@@ -41,6 +41,7 @@ char s_sha256[65] = {0};
 char s_assetUrl[320] = {0};
 char s_releaseUrl[192] = {0};
 size_t s_firmwareSize = 0;
+bool s_bleReleased = false;
 
 void copyText(char* dst, size_t dstSize, const char* src) {
   if (!dst || dstSize == 0) return;
@@ -210,6 +211,12 @@ bool runUpdate(char* err, size_t errLen) {
     logPrintf("OTA: %s", status);
     return true;
   }
+
+  // The manifest download is done; release the NimBLE host and BT controller
+  // memory before opening the large firmware.bin TLS stream. BLE is restored
+  // by the reboot that follows either a successful or a failed update.
+  g_ble.shutdownForOta();
+  s_bleReleased = true;
 
   char status[160];
   snprintf(status, sizeof(status), "Lade firmware.bin v%s (%u kB)...", s_latestVersion,
@@ -383,14 +390,20 @@ void otaTaskEntry(void* arg) {
     const char* reason = err[0] ? err : "Unbekannter Fehler";
     stateLock();
     RuntimeState& st = stateData();
-    st.otaBusy = false;
+    st.otaBusy = s_bleReleased;  // keep the print task paused while rebooting
     st.otaPercent = 0;
     char msg[160];
-    snprintf(msg, sizeof(msg), "Fehler: %s", reason);
+    snprintf(msg, sizeof(msg), s_bleReleased ? "Fehler: %s - Neustart..." : "Fehler: %s", reason);
     copyText(st.otaStatus, sizeof(st.otaStatus), msg);
     if (job == OTA_JOB_CHECK) st.otaChecked = true;
     stateUnlock();
     logPrintf("OTA fehlgeschlagen: %s", reason);
+    if (s_bleReleased) {
+      // BLE memory was returned to the heap; a reboot restores the BT stack.
+      vTaskDelay(pdMS_TO_TICKS(2000));
+      Serial.flush();
+      ESP.restart();
+    }
   } else {
     stateLock();
     stateData().otaBusy = false;

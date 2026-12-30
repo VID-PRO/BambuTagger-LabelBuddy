@@ -351,6 +351,16 @@ void BlePrinter::idlePoll() {
   }
 }
 
+void BlePrinter::shutdownForOta() {
+  if (client_) dropClient();
+  connected_ = false;
+  writeChar_ = nullptr;
+  notifyChar_ = nullptr;
+  stateSetBleConnected(false);
+  NimBLEDevice::deinit(true);
+  logPrintf("BLE fuer OTA freigegeben, Heap %u Byte", static_cast<unsigned>(ESP.getFreeHeap()));
+}
+
 void BlePrinter::notifyTrampoline(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t len, bool isNotify) {
   (void)chr;
   (void)isNotify;
