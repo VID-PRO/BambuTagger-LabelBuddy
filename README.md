@@ -170,6 +170,43 @@ Fertige Binaries liegen nach dem Build unter:
 .pio/build/atom/partitions.bin     (ab 0x8000)
 ```
 
+### GitHub-Release (GitHub Action)
+
+Die Action [`.github/workflows/release.yml`](.github/workflows/release.yml) baut und veröffentlicht die Firmware
+automatisch zu jedem **veröffentlichten GitHub-Release**:
+
+1. Auf GitHub ein Release mit einem semantischen Tag anlegen und veröffentlichen, z. B. **`v1.0.0`**
+   (Schema `vX.Y.Z`; die Firmware übernimmt die Version ohne `v`, also `1.0.0`).
+2. Die Action läuft automatisch und führt aus:
+   * Host-Unit-Tests (`408 checks, 0 failures`)
+   * Prüfung, ob Logo/Favicons in `src/web_assets.*` aktuell sind
+   * Firmware-Build für `m5stack-atom` inkl. Versionsstempel aus dem Tag (`scripts/version.py` → `src/build_version.h`)
+   * Factory-Image und App-Image
+   * Anhängen der Dateien an das Release
+3. Am Release hängen anschließend:
+
+| Datei | Inhalt | Flash-Adresse |
+| --- | --- | --- |
+| `CtLabel-BT2Wifi.bin` | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
+| `firmware.bin` | Nur App-Image (für Updates / OTA-Slot) | `0x10000` |
+| `SHA256SUMS.txt` | SHA-256-Prüfsummen | – |
+
+Factory-Image per esptool flashen (z. B. im Download-Ordner):
+
+```bash
+python -m esptool --chip esp32 write-flash 0x0 CtLabel-BT2Wifi.bin
+```
+
+Die Action kann auch manuell über **Actions → Release Firmware → Run workflow** gestartet werden. Dann wird kein
+Release verändert; die Dateien stehen als Workflow-Artefakt `CtLabel-BT2Wifi-firmware` zum Download bereit.
+Lokal lässt sich die Version für einen Build über die Umgebungsvariable setzen:
+
+```bash
+CTBRIDGE_VERSION=v1.2.3 pio run -e atom
+```
+
+Ohne Tag/Umgebungsvariable meldet ein lokaler Build `0.0.0-dev`.
+
 ### Ersteinrichtung
 
 1. Atom Lite per USB mit Strom versorgen. Beim ersten Start gibt es keine WLAN-Daten → er öffnet den Access Point.
@@ -378,6 +415,9 @@ src/
   ql_protocol.h/.cpp        QL-Rasterparser, Bandtabelle, Konverter, TSPL-Builder (Arduino-frei)
   test_pattern.h/.cpp       Testetikett (Bitmap)
   app_state.h/.cpp          gemeinsamer Status, Log-Ringpuffer
+  version.h                 Versions-Fallback (build_version.h wird generiert)
+scripts/version.py          PlatformIO-Extra-Script: Version aus Release-Tag/Git-Tag
+.github/workflows/release.yml  GitHub Action: Tests, Build, Factory-Image, Release-Anhang
 test/test_core.cpp          Host-Unit-Tests (inkl. Ausrichtung/Skalierung)
 tools/send_test_job.py      QL-600-Testauftrag per TCP senden
 tools/embed_assets.py       Logo/Favicons aus Logo/ in src/web_assets.* einbetten

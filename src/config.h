@@ -4,8 +4,7 @@
 #include <stdint.h>
 
 #include "ql_protocol.h"
-
-#define CTBRIDGE_VERSION "1.0.0"
+#include "version.h"
 
 struct AppConfig {
   char wifiSsid[33];

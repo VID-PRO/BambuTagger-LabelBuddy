@@ -1,0 +1,120 @@
+name: Release Firmware
+
+# Builds the firmware as a single factory image (CtLabel-BT2Wifi.bin, flash at 0x0)
+# and attaches it to every newly published GitHub release.
+# Can also be started manually (Actions -> Release Firmware -> Run workflow); the
+# factory image is then available as a workflow artifact.
+#
+# Release workflow:
+#   1. Create/publish a GitHub Release with a semantic tag, e.g. v1.0.0.
+#   2. This workflow runs host unit tests, builds the Atom Lite firmware, stamps
+#      the version from the tag and uploads:
+#        - CtLabel-BT2Wifi.bin  (factory image: bootloader + partitions + boot_app0 + app, flash at 0x0)
+#        - firmware.bin         (app-only image for updates, flash at 0x10000)
+#        - SHA256SUMS.txt
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-firmware-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  factory-image:
+    name: Build CtLabel-BT2Wifi.bin (factory image)
+    runs-on: ubuntu-latest
+    env:
+      # Injected by scripts/version.py into the firmware build (release tag
+      # e.g. v1.0.3 -> firmware version 1.0.3).
+      CTBRIDGE_VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build tools
+        run: pip install "platformio>=6.2" "esptool>=5"
+
+      - name: Cache PlatformIO toolchain & frameworks
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: |
+            platformio-${{ runner.os }}-
+
+      - name: Run host unit tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cpp -o /tmp/test_core
+          /tmp/test_core
+
+      - name: Verify embedded logo/favicon assets are up to date
+        run: |
+          python tools/embed_assets.py
+          git diff --exit-code -- src/web_assets.cpp src/web_assets.h
+
+      - name: Build firmware
+        run: pio run -e atom
+
+      - name: Create factory image (flash at 0x0) and app image
+        run: |
+          mkdir -p dist
+          BUILD=.pio/build/atom
+          BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32* \
+            -path '*/tools/partitions/boot_app0.bin' 2>/dev/null | head -1)
+          echo "boot_app0: $BOOT_APP0"
+          test -n "$BOOT_APP0"
+          ls -l "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin"
+
+          python -m esptool --chip esp32 merge-bin \
+            -o dist/CtLabel-BT2Wifi.bin \
+            --flash-mode dio --flash-freq 40m --flash-size 4MB \
+            0x1000  "$BUILD/bootloader.bin" \
+            0x8000  "$BUILD/partitions.bin" \
+            0xe000  "$BOOT_APP0" \
+            0x10000 "$BUILD/firmware.bin"
+
+          cp "$BUILD/firmware.bin" dist/firmware.bin
+          (cd dist && sha256sum CtLabel-BT2Wifi.bin firmware.bin > SHA256SUMS.txt)
+          ls -lh dist
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CtLabel-BT2Wifi-firmware
+          path: |
+            dist/CtLabel-BT2Wifi.bin
+            dist/firmware.bin
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Attach firmware to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            dist/CtLabel-BT2Wifi.bin \
+            dist/firmware.bin \
+            dist/SHA256SUMS.txt --clobber
+
+      - name: Set release title to version
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release edit "${{ github.event.release.tag_name }}" --title "${{ github.event.release.tag_name }}"

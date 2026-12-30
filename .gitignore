@@ -1,4 +1,6 @@
 .pio/
+src/build_version.h
+dist/
 .vscode/
 .idea/
 __pycache__/
