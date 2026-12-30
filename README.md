@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Brother QL-600 (network / TCP 9100) → Clabel CT221B (Bluetooth LE) label printer bridge</strong><br>
-  One M5Stack Atom Lite · WLAN + BLE · QL-600 emulation · CT221B TSPL output · GitHub OTA · BambuTagger-Gateway-style web UI
+  One M5Stack Atom Lite · WLAN + BLE · QL-600 emulation · CT221B TSPL output · GitHub OTA · web UI
 </p>
 
 <p align="center">
