@@ -1,1 +1,403 @@
+<p align="center">
+  <img src="Logo/klein.png" alt="BambuTagger" width="220">
+</p>
+
 # CtLabel-BT2Wifi
+
+**Ein M5Stack Atom Lite als Brücke zwischen Brother QL-600 (Netzwerk / TCP 9100) und Clabel CT221B (Bluetooth LE).**
+
+BambuTagger/Bambuddy (und jeder andere Treiber, der einen Brother QL-600 über Port 9100 anspricht)druckt auf einem
+virtuellen QL-600. Der Atom Lite nimmt den Brother-Rasterdruckauftrag entgegen, wandelt jede Seite in ein
+CT221B-Bitmap um und schickt es per BLE an den CT221B. Der CT221B erscheint dabei für den Client wie ein
+QL-600 mit dem in der Weboberfläche gewählten Band.
+
+> Kein offizielles Produkt von Brother, Clabel, M5Stack oder Bambu Lab. Nur in einem vertrauenswürdigen LAN betreiben.
+
+**Projektstatus:** Auf einem M5Stack Atom Lite mit einem CT221B-R2RF verifiziert (BLE-Verbindung mit MTU 240 / 237 Byte
+Nutzlast, eingebautes Testetikett und ein QL-600-Testauftrag mit 50-mm-Band und 354 Rasterzeilen). Die Host-Unit-Tests
+des Protokollkerns laufen mit 284 Prüfungen fehlerfrei.
+
+---
+
+## Funktionen
+
+| Bereich | Details |
+| --- | --- |
+| **Brother-QL-600-Emulation** | TCP-Server auf Port 9100, 32-Byte-Statusblock (Modellcode `G` = QL-600, konfigurierbares Medium), Raster-Parser für `ESC i z`, `ESC i a`, `ESC i M`, `ESC i A`, `ESC i K`, `ESC i d`, `ESC i S`, `ESC @`, `M`, `g`, `Z`, `0C`, `1A` |
+| **Komprimierung** | TIFF/PackBits (`M 02`) und unkomprimiert (`M 00`) |
+| **Medien** | 12, 29, 38, 50, 54, 62 mm Endlosband sowie 29 × 90 mm (DK-11201) und 62 × 29 mm (DK-11209) |
+| **Umwandlung** | 300 dpi → 203 dpi (8 Punkte/mm), Flächenfilter, seitenverhältnistreu, zentriert, **kein Hochskalieren**, max. 48 mm Druckbreite |
+| **Streaming** | Nur das Ziel-Bitmap liegt im RAM (Standard 48 × 240 Byte = 11,5 kB), keine QL-Seitenpuffer – funktioniert ohne PSRAM auf dem Atom Lite |
+| **Bluetooth** | BLE-Central (NimBLE), Microchip-Transparent-UART-Service des CT221B, MTU-Verhandlung, Write ohne Response, automatischer Reconnect |
+| **Mehrseitige Aufträge** | Jede Seite wird einzeln gedruckt und mit einem „Printing completed“-Status bestätigt |
+| **Weboberfläche** | WLAN-Einrichtung inkl. Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, BLE neu verbinden/vergessen |
+| **Netzwerk** | mDNS (`ctlabel-bt2wifi.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
+| **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
+
+---
+
+## Architektur
+
+```text
+ BambuTagger / Bambuddy / brother_ql
+            │  TCP :9100 (Brother-QL-Rasterprotokoll, 90 Byte/Zeile, 720 Pins, 300 dpi)
+            ▼
+ ┌──────────────────────── M5Stack Atom Lite (ESP32) ────────────────────────┐
+ │  PrintServer-Task (Core 0)                                                 │
+ │    QLStreamParser ──► QLPageConverter ──► TSPL-Bitmap (max. 48 × 250 mm)   │
+ │         │                    ▲                                              │
+ │         │ Status (32 B)      │ BLE (NimBLE Central)                        │
+ └─────────┼────────────────────┼──────────────────────────────────────────────┘
+           ▼                    ▼
+   TCP-Client (BambuTagger)   Clabel CT221B
+                              Service 49535343-fe7d-4ae5-8fa9-9fafd205e455
+                              Write   49535343-8841-43f4-a8d4-ecbe34729bb3
+                              Notify  49535343-1e4d-4bd9-ba61-23c647249616
+```
+
+### Warum kein PSRAM nötig ist
+
+Der QL-Rasterstrom kommt zeilenweise. Der Konverter speichert nie die QL-Seite, sondern hält nur das fertige
+CT221B-Bitmap (Breite × Höhe). Die QL-Zeilen werden direkt beim Empfang entzerrt, horizontal gespiegelt
+zurückgerechnet, herunterskaliert und in die Zielzeilen akkumuliert. Das Standardetikett (48 × 30 mm) belegt
+dafür nur **11,5 kB**.
+
+### Koordinaten und Skalierung
+
+* Der QL-600 hat 720 Druckpins bei 300 dpi; die nutzbare Breite steht in der Bandtabelle (z. B. 554 Punkte bei 50 mm).
+* Brother spiegelt das Bild im Rasterstrom und platziert es innerhalb der 720 Pins. Der Konverter dreht das wieder um.
+* Physische Größe bleibt erhalten: 300-dpi-Punkte werden mit Faktor 203,2/300 auf 203 dpi gebracht.
+* Passt das Motiv nicht in die CT221B-Druckfläche, wird es **gleichmäßig verkleinert** und zentriert. Kleine Bänder
+  werden **nicht** aufgeblasen, damit 12-mm-Designs nicht unscharf werden.
+* Beispiel 50 mm Endlosband, 30 mm Etikettenlänge in BambuTagger → 375 × 240 Punkte auf 384 × 240, 4 Punkte Rand links/rechts.
+* Beispiel 62 × 29 mm (DK-11209) auf 48 × 30 mm → 384 × 150 Punkte, 0 Punkte seitlich, 45 Punkte oben/unten.
+* 62-mm-Designs werden also auf die 48-mm-Druckbreite des CT221B verkleinert; der CT221B druckt nie breiter als 48 mm.
+
+---
+
+## Hardware und Voraussetzungen
+
+* **M5Stack Atom Lite** (ESP32-PICO-D4, 4 MB Flash, kein PSRAM)
+* **Clabel/ChiTeng CT221B** (203 dpi, max. 48 mm Druckbreite, Bluetooth LE)
+* USB-C-Datenkabel für den Atom Lite (Stromversorgung + Flashen)
+* 2,4-GHz-WLAN (der ESP32 kann kein 5-GHz-WLAN)
+* CT221B-Rolle, z. B. 50 × 30 mm Gap-Etiketten (Standardwerte)
+* BambuTagger/Bambuddy mit Labelprinter-Unterstützung oder ein anderer QL-600-Rasterclient
+
+### LED-Zustände
+
+| LED | Bedeutung |
+| --- | --- |
+| Blau/Violett pulsierend | Einrichtungsmodus (Access Point, kein WLAN verbunden) |
+| Gelb blinkend | Suche nach CT221B / BLE-Verbindungsaufbau |
+| Rot blinkend | BLE-Fehler (CT221B nicht gefunden) |
+| Grün atmend | Verbunden, druckbereit |
+| Orange blinkend | CT221B meldet kein Papier / Deckel offen / Fehler |
+| Cyan blinkend | Druckauftrag wird verarbeitet |
+| Magenta blinkend | Testdruck läuft |
+| Weiß blinkend (Taste) | Werksreset-Countdown |
+
+### Taste
+
+* **Kurz drücken:** BLE-Verbindung trennen und neu aufbauen (neuer Scan).
+* **5 Sekunden halten:** Konfiguration löschen (WLAN, BLE-Adresse, Druckparameter) und neu starten → Einrichtungsmodus.
+
+---
+
+## Flashen
+
+### Mit PlatformIO (empfohlen)
+
+Voraussetzungen: [PlatformIO](https://platformio.org/) (VS Code-Erweiterung oder CLI).
+
+```bash
+pio run -e atom -t upload
+```
+
+Alternativ mit explizitem Port:
+
+```bash
+pio run -e atom -t upload --upload-port COM5
+```
+
+Der Atom Lite wird über seinen USB-Serial-Bridge erkannt. Das Projekt ist auf `espressif32@6.8.0` (Arduino-Core 2.0.x),
+`NimBLE-Arduino 1.4.3`, `ArduinoJson 6.21.5` und `Adafruit NeoPixel 1.12.3` festgelegt. Der Build nutzt
+`min_spiffs.csv` (zwei 1,9-MB-App-Slots, 128 kB SPIFFS) und passt damit problemlos in die 4 MB Flash.
+
+Fertige Binaries liegen nach dem Build unter:
+
+```text
+.pio/build/atom/firmware.bin       (App, ab 0x10000)
+.pio/build/atom/bootloader.bin     (ab 0x1000)
+.pio/build/atom/partitions.bin     (ab 0x8000)
+```
+
+### Ersteinrichtung
+
+1. Atom Lite per USB mit Strom versorgen. Beim ersten Start gibt es keine WLAN-Daten → er öffnet den Access Point.
+2. Mit Smartphone/PC verbinden:
+   * **SSID:** `CtLabel-BT2Wifi`
+   * **Passwort:** `ctlabel-bt2wifi`
+   * **Webseite:** `http://192.168.4.1/` (Captive Portal öffnet sich meist automatisch)
+3. In der Weboberfläche WLAN auswählen (2,4 GHz!), Passwort eingeben, Einstellungen prüfen und **Speichern & neu starten**.
+4. Nach dem Neustart verbindet sich der Atom Lite mit dem WLAN. Die IP-Adresse steht danach in der Weboberfläche,
+   im Router oder im seriellen Log (115200 Baud). Der Hostname ist standardmäßig `ctlabel-bt2wifi` (`ctlabel-bt2wifi.local`).
+5. Schlägt die WLAN-Verbindung fehl, startet nach 15 Sekunden automatisch wieder der Access Point `CtLabel-BT2Wifi`
+   (der Verbindungsversuch läuft im Hintergrund weiter).
+
+> Das Einrichtungs-WLAN ist WPA2-geschützt, die Weboberfläche selbst hat aber keine Anmeldung. Nur im eigenen LAN nutzen.
+
+---
+
+## BambuTagger / Bambuddy einrichten
+
+**Einstellungen → Filament → Label printer** (Bezeichnung je nach Version):
+
+| Feld | Wert |
+| --- | --- |
+| **Printer type** | Brother QL (network) |
+| **Address** | `<IP-des-Atom-Lite>:9100`, z. B. `192.168.1.50:9100` (oder `ctlabel-bt2wifi.local:9100`, wenn mDNS aufgelöst wird) |
+| **Model** | **QL-600** |
+| **Loaded tape** | Muss **exakt** dem virtuellen Band in der CtLabel-BT2Wifi-Weboberfläche entsprechen |
+
+Danach **Test print** in BambuTagger/Bambuddy auslösen oder direkt in der CtLabel-BT2Wifi-Weboberfläche
+**Testetikett senden** drücken.
+
+### Virtuelles Band ↔ tatsächliches CT221B-Etikett
+
+Das **virtuelle Band** bestimmt, was BambuTagger/Bambuddy als eingelegtes QL-Band angezeigt bekommt und welche
+Größe die Labels in der Software haben. Die **CT221B-Einstellungen** (Rollenbreite, Druckbreite, Etikettenhöhe)
+bestimmen, was der CT221B tatsächlich bedruckt. Beide sind unabhängig:
+
+| Virtuelles QL-Band | BambuTagger/Bambuddy „Loaded tape“ | Typisches CT221B-Ziel | Ergebnis |
+| --- | --- | --- | --- |
+| 50 mm Endlosband | 50 mm continuous (DK-22223) | 50 × 30 mm | Empfohlen. Bei Etikettenlänge 30 mm in BambuTagger fast genau 48 × 30 mm |
+| 62 × 29 mm | 62 × 29 mm die-cut (DK-11209) | 50 × 30 mm | 58,9 × 22,9 mm Motiv wird auf 48 × 18,7 mm verkleinert und zentriert |
+| 62 mm Endlosband | 62 mm continuous | 50 × 30 mm | Motiv wird auf 48 mm Breite verkleinert |
+| 29 × 90 mm | 29 × 90 mm die-cut (DK-11201) | 50 × 30 mm | 25,9 × 83,9 mm → 8,7 × 28 mm, sehr klein; nur sinnvoll mit passendem Ziel |
+| 38 / 29 / 12 mm | Passendes continuous-Band | 50 × 30 mm | Bleibt physikalisch klein und wird mittig gedruckt (kein Hochskalieren) |
+
+**Wichtig:** Wenn BambuTagger/Bambuddy „The printer has … tape loaded, the settings say …“ meldet, ist das
+virtuelle Band in der Weboberfläche anders eingestellt als „Loaded tape“ in der Software. Einfach angleichen.
+
+**Empfehlung für den Start:** Virtuelles Band **50 mm Endlosband**, CT221B **50 / 48 / 30 mm**, Lücke **2 mm**,
+Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 × 30 mm) verwenden.
+
+---
+
+## Weboberfläche
+
+Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar und funktioniert ohne externe Ressourcen.
+
+* **Drucker & Verbindung:** BLE-Status, Gerätename, Adresse, RSSI, MTU, Akkustand (falls der CT221B ihn meldet),
+  Etikettenstatus, Buttons **Verbindung neu aufbauen** / **BLE-Adresse vergessen**.
+* **QL-600-Emulation:** aktuelles virtuelles Band, fertige Druckeradresse zum Kopieren, aktive TCP-Verbindung,
+  Zähler (Aufträge, Etiketten, Fehler), letzte Umwandlung, letzte Meldung.
+* **Testdruck & Protokoll:** **Testetikett senden** druckt direkt ein Testmuster im CT221B-Format (Rahmen, Text
+  „CT221B / QL-600“, Balken und Diagonalen). Damit lässt sich die BLE-Strecke unabhängig von BambuTagger prüfen.
+  Das Protokoll zeigt Statusabfragen, Drucke, Umwandlungswerte und Fehler.
+* **Einrichtung:** WLAN, virtuelles Band, CT221B-Etikett, Bluetooth-Filter/Adresse. Änderungen werden erst mit
+  **Speichern & neu starten** aktiv.
+
+### Konfigurationsfelder
+
+| Feld | Standard | Bedeutung |
+| --- | --- | --- |
+| WLAN-Name / Passwort | – | 2,4-GHz-Netz. Passwort leer lassen = gespeichertes Passwort behalten; „Offenes WLAN“ löscht es |
+| Hostname | `ctlabel-bt2wifi` | mDNS-Name (Kleinbuchstaben, Ziffern, Bindestrich) |
+| Virtuelles Band | `50` | QL-Medium, das der Proxy meldet (12, 29, 38, 50, 54, 62, 29x90, 62x29) |
+| Rollenbreite | `50 mm` | Physische Breite der CT221B-Rolle; TSPL-`SIZE`-Breite |
+| Druckbreite | `48 mm` | Bedruckbare Breite; entspricht Bytes pro Bitmap-Zeile (1 Byte = 8 Punkte). Max. 48 |
+| Etikettenhöhe | `30 mm` | Etikettenlänge; Bitmap-Höhe = Höhe × 8 Zeilen |
+| Lücke | `2 mm` | Abstand bei Gap-/Schwarzmarkenetiketten |
+| Medienart | Gap | Gap-Etiketten, Schwarzmarken oder Endlos |
+| Dichte | `8` | TSPL-`DENSITY` 0–15. Bei zu dunklem Druck oder Hitzestau niedriger (z. B. 0–4) |
+| Tempo | `3` | TSPL-`SPEED` 1–12 |
+| Medien-Setup mitsenden | an | Sendet `SIZE`, `GAP`/`BLINE`, `DIRECTION`, `REFERENCE`, `OFFSET` (wie die Clabel-App). Bei Vorschub-/Stauproblemen ausschalten |
+| Geräte-Namensfilter | `CT221B` | Teilstring, der im BLE-Gerätenamen vorkommen muss |
+| BLE-Adresse | automatisch | Wird nach dem ersten Verbinden gespeichert. Leer = bei jedem Start neu scannen |
+
+---
+
+## Technische Details
+
+### Brother-QL-600-Seite (TCP 9100)
+
+Der Proxy verhält sich wie ein QL-600 mit dem gewählten Medium:
+
+* **Statusantwort (32 Byte):** `80 20 42 34 47 30 00 00 [err1] [err2] <Breite> <Medientyp 0A/0B> 00 00 03 00 00 <Länge> <Statustyp> 00 ...`
+  * `47` = Modellcode `G` (QL-600)
+  * Medientyp `0A` = Endlosband, `0B` = gestanzt
+  * Statustyp `00` = Antwort auf Anfrage, `01` = Druck abgeschlossen, `02` = Fehler
+  * Fehlerbits: u. a. `err1 Bit 0` = kein Medium, `err1 Bit 5` = Drucker aus, `err2 Bit 2` = Kommunikationsfehler,
+    `err2 Bit 4` = Deckel offen
+* **Status vor dem Druck:** Ist der CT221B nicht per BLE verbunden, meldet der Proxy „Printer turned off“ +
+  „Communication error“. BambuTagger/Bambuddy bricht dann vor dem Senden ab, statt einen Auftrag ins Leere zu schicken.
+* **Nach jeder Seite:** Status `Druck abgeschlossen`; BambuTagger/Bambuddy zählt die bestätigten Etiketten.
+* **Mehrseitige Aufträge:** Jede Seite wird einzeln umgewandelt, gedruckt und bestätigt.
+
+Unterstützte Befehle: `ESC @`, `ESC i S`, `ESC i a`, `ESC i z`, `ESC i M`, `ESC i A`, `ESC i K`, `ESC i d`,
+`ESC i !`, `ESC i B`, `M`, `g`, `Z`, `FF (0C)`, `SUB (1A)`; `00`-Invalidate-Bytes und unbekannte Befehle werden ignoriert.
+Hochauflösender 600-dpi-Vorschub (`ESC i K` Bit 6) wird bei der Skalierung berücksichtigt. Farbe (2-Color)
+und Schneidemechanik werden nicht unterstützt (der CT221B hat keinen Cutter).
+
+### CT221B-Seite (BLE → TSPL)
+
+Der CT221B spricht TSPL (203 dpi). Gesendet wird pro Etikett:
+
+```text
+SIZE 50 mm,30 mm                 (nur mit Medien-Setup)
+GAP 2 mm,0 mm                    (oder BLINE ... / GAP 0 mm,0 mm)
+DIRECTION 0,0
+REFERENCE 0,0
+DENSITY 8
+OFFSET 0 mm
+SPEED 3
+CLS
+BITMAP 0,0,48,240,1,<48 × 240 Byte Binärdaten>
+PRINT 1,1
+```
+
+* **BITMAP-Breite in Bytes:** Die CT221B-Firmware erwartet an dieser Stelle Bytes, nicht Punkte – ein Byte
+  entspricht 8 Punkten = 1 mm. 48 Bytes = 384 Punkte = 48 mm. Das entspricht dem Vendor-Treiber und der
+  Android/iOS-Referenz.
+* **Bitwertung:** `0` = schwarz, `1` = weiß. Die Bitmap ist mit `0xFF` vorbelegt und wird nur an schwarzen Stellen gelöscht.
+* **Ohne Medien-Setup:** Nur `DENSITY`, `SPEED`, `CLS`, `BITMAP`, `PRINT` (wie der Linux-CUPS-Treiber). Der CT221B
+  nutzt dann seine zuletzt kalibrierte Etikettenlänge. Neu kalibrieren: Drucker einschalten und Power-Taste doppelt drücken.
+* **BLE-Service:** `49535343-fe7d-4ae5-8fa9-9fafd205e455`; Write `…-8841-43f4-a8d4-ecbe34729bb3` (Fallback `…-aca3-481c-91ec-d85e28a60318`),
+  Notify `…-1e4d-4bd9-ba61-23c647249616`. Nach dem Verbinden wird der Clabel-Handshake `DD 00 05 04 00 00 E5 DD`
+  und eine Statusabfrage `DD 00 05 03 00 00 E5 DD` gesendet. Status-/Akku-Frames werden passiv ausgewertet.
+* **MTU:** Der Atom Lite wünscht sich 247 Byte; nutzbar sind `MTU − 3` (max. 244) pro Write ohne Response.
+  Bei kleiner MTU wird automatisch in kleinere Stücke zerlegt; der Druck dauert dann länger.
+
+### Datenfluss und Threads
+
+* **loop-Task (Core 1):** Weboberfläche, WLAN/mDNS/DNS, LED, Taste.
+* **PrintServer-Task (Core 0):** TCP-Annahme, QL-Parser, Konverter, BLE-Scan/Verbindung, BLE-Schreibvorgänge.
+* **NimBLE-Host-Task:** BLE-Events; Callbacks aktualisieren den gemeinsamen Status unter einem Mutex.
+* Ein Druckauftrag blockiert absichtlich den PrintServer-Task (wie ein echter Drucker mit einem Job gleichzeitig).
+  Weboberfläche und Statusabfragen bleiben erreichbar.
+
+---
+
+## Protokolltest ohne BambuTagger
+
+Mit der Weboberfläche:
+
+1. **Testetikett senden** drücken → der CT221B muss ein aufrechtes, nicht gespiegeltes Testmuster drucken.
+2. In BambuTagger/Bambuddy **Test print** auslösen → Status muss „Test label sent. Printer answered: 50 mm continuous tape“ (o. ä.) melden.
+
+Ein Python-Simulator, der einen echten QL-600-Auftrag (wie Bambuddy ihn erzeugt) an den Proxy schickt, ist in
+[`tools/send_test_job.py`](tools/send_test_job.py) enthalten (benötigt Python 3; optional Pillow für eigene Bilder).
+
+---
+
+## Selbst testen / entwickeln
+
+### Host-Tests des Protokollkerns
+
+Der Kern (`src/ql_protocol.cpp`, `src/ql_protocol.h`) hängt nicht von Arduino ab. Die Tests prüfen Statusbytes,
+PackBits, Parser-Fragmentierung, zwei Seiten, 600-dpi-Vorschub, unvollständige Seiten, Zentrierung/Skalierung
+für alle Bandtypen und die TSPL-Header.
+
+```bash
+# Linux/macOS
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cpp -o test_core && ./test_core
+
+# Windows mit Visual Studio Build Tools
+cl /nologo /std:c++17 /EHsc /W3 /I src test\test_core.cpp src\ql_protocol.cpp /Fe:test_core.exe && test_core.exe
+```
+
+Erwartete Ausgabe: `284 checks, 0 failures` (Stand dieses Projekts).
+
+### Firmware bauen
+
+```bash
+pio run -e atom
+```
+
+---
+
+## Projektstruktur
+
+```text
+platformio.ini              PlatformIO-Umgebung (Atom Lite, Bibliotheksversionen)
+src/
+  main.cpp                  Setup, Loop, RGB-LED, Taste, Werksreset
+  config.h/.cpp             Konfiguration (NVS/Preferences), Validierung
+  network.h/.cpp            WLAN-STA, Fallback-AP, Captive-Portal-DNS, mDNS
+  web_ui.h/.cpp             HTTP-API und Webserver
+  web_page.h                eingebettete Weboberfläche (HTML/CSS/JS, deutsch)
+  ble_printer.h/.cpp        NimBLE-Central, Scan/Connect, BLE-Writes, Benachrichtigungen
+  print_server.h/.cpp       TCP-Port 9100, QL-Handler, Status, Testdruck
+  ql_protocol.h/.cpp        QL-Rasterparser, Bandtabelle, Konverter, TSPL-Builder (Arduino-frei)
+  test_pattern.h/.cpp       Testetikett (Bitmap)
+  app_state.h/.cpp          gemeinsamer Status, Log-Ringpuffer
+test/test_core.cpp          Host-Unit-Tests
+tools/send_test_job.py      QL-600-Testauftrag per TCP senden
+docs/PROTOCOL.md            ausführlichere Protokollnotizen
+```
+
+---
+
+## Fehlerbehebung
+
+| Symptom | Ursache / Lösung |
+| --- | --- |
+| Webseite nicht erreichbar | Nach dem Flashen `CtLabel-BT2Wifi` / `ctlabel-bt2wifi` verbinden und `http://192.168.4.1/` öffnen. Nach WLAN-Verbindung die IP im Router suchen; `ctlabel-bt2wifi.local` versuchen. 5-GHz-WLAN wird nicht unterstützt. |
+| BambuTagger meldet „Label printer not reachable“ | Falsche IP/Port, anderes WLAN, Port 9100 blockiert. IP in der Weboberfläche mit der Adresse in BambuTagger vergleichen. |
+| „Printer reports: printer turned off, communication error“ | Der Atom Lite hat keine BLE-Verbindung zum CT221B. CT221B einschalten, in Reichweite bringen, Weboberfläche → **Verbindung neu aufbauen** oder **BLE-Adresse vergessen**. Protokoll prüfen: „CT221B nicht gefunden“ → Namensfilter anpassen. |
+| „The printer has … tape loaded, the settings say …“ | Virtuelles Band in der Weboberfläche ≠ „Loaded tape“ in BambuTagger/Bambuddy. Beide auf denselben Wert stellen. |
+| „The label printer did not confirm all labels“ | BLE-Übertragung wurde unterbrochen oder war zu langsam. Abstand verringern, Störquellen (USB-3.0, viele WLAN-Clients) reduzieren, Protokoll ansehen. Bei sehr kleinen MTU dauert ein Etikett länger. |
+| Etikett wird schief/versetzt/zu lang gedruckt | `SIZE`/`GAP` passt nicht zur eingelegten Rolle → **Medien-Setup mitsenden** ausschalten, CT221B mit Doppelklick auf Power neu kalibrieren. Rollenbreite/Druckbreite/Höhe/Lücke prüfen. |
+| Vorschub stoppt mitten im Etikett / Stau | Dichte zu hoch (Hitzeschutz) → Dichte auf 0–4 senken. `SIZE/GAP`-Setup deaktivieren. |
+| Druck ist blass | Dichte erhöhen (z. B. 10–12), aber nicht über 15; frisches Thermopapier verwenden. |
+| Druck ist gespiegelt oder auf dem Kopf | Sollte nicht vorkommen; Testetikett prüfen. Wenn das Testetikett korrekt ist, liegt es an der QL-Ausrichtung der Software. Bitte Protokoll/Issue mit Angabe von Band und Zielgröße melden. |
+| `CT221B nicht gefunden` | CT221B muss eingeschaltet und **nicht** mit einem anderen Gerät (z. B. Handy-App) verbunden sein. Nur ein BLE-Central gleichzeitig. Filter auf `CT221B` stellen, Adresse vergessen und neu suchen. |
+| Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |
+| Testetikett wird gedruckt, aber BambuTagger nicht | Dann funktioniert die BLE-Strecke; Problem liegt bei TCP/Band-Einstellungen. Virtuelles Band und BambuTagger-Medium abgleichen, IP/Port prüfen. |
+| Kein Zugriff auf `ctlabel-bt2wifi.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
+
+---
+
+## Grenzen
+
+* Max. **48 mm** Druckbreite (384 Punkte) und 203 dpi des CT221B; 62-mm-QL-Designs werden verkleinert.
+* Kein Schneiden (der CT221B hat keinen Cutter); QL-Schneidbefehle werden ignoriert.
+* Kein 2-Farb-Druck, kein ESC/P-Textmodus, kein P-touch-Template-Modus.
+* Nur ein TCP-Client gleichzeitig (wie beim echten QL-600); weitere Verbindungen warten in der Warteschlange.
+* Der erste BLE-Verbindungsaufbau kann einige Sekunden dauern; bei sehr langer Etikettenhöhe (bis 250 mm) entsprechend
+  länger für die BLE-Übertragung.
+* Keine Authentifizierung auf Port 9100 oder der Weboberfläche.
+* Der komplette Pfad (TCP-Status, QL-Rasterparser, Konverter, BLE-Übertragung, Testetikett) wurde auf einem
+  M5Stack Atom Lite mit einem CT221B-R2RF verifiziert. Die Einbindung in eine konkrete BambuTagger-/Bambuddy-Instanz
+  und andere CT221B-Firmwarestände können abweichen. Falls dein CT221B im BLE-Modus andere Dienst-UUIDs oder ein
+  anderes Timing benötigt, sind die Konstanten in `src/ble_printer.h` zentral geändert.
+
+---
+
+## Sicherheit
+
+* Port 9100 ist ein ungeschützter Rohdrucker-Port. Der Atom Lite und der CT221B gehören in ein vertrauenswürdiges
+  Heim-/Werkstattnetz, nicht ins Internet.
+* Die Weboberfläche ist nicht passwortgeschützt; sie zeigt ebenfalls das WLAN-Passwort nicht an, erlaubt aber
+  Änderungen. Zugriff über Router-/Firewall-Regeln einschränken, wenn nötig.
+* Das Konfigurations-WLAN `CtLabel-BT2Wifi` ist WPA2-geschützt (Passwort `ctlabel-bt2wifi`). Nach der Einrichtung
+  ist es nur im Fallback aktiv.
+
+---
+
+## Danksagung / Quellen
+
+* Brother **Raster Command Reference QL-600/QL-710W/QL-720NW** (Version 1.02) für Status- und Rasterprotokoll.
+* [`pklaus/brother_ql`](https://github.com/pklaus/brother_ql) für die Medien-/Rasterreferenz.
+* BambuTagger/Bambuddy-Labelprinter-Treiber (`brother_ql.py`, `brother_ql_media.py`) als Referenz für die
+  QL-600-Clientsequenz und den Statusblock.
+* [`gleb64/ct221b-linux-driver`](https://github.com/gleb64/ct221b-linux-driver) und
+  [`DFC1990/flutter_label_printer_kit`](https://github.com/DFC1990/flutter_label_printer_kit) für TSPL-Bitmap,
+  CT221B-BLE-Service und Status-Frames.
+* M5Stack für die Atom-Lite-Dokumentation.
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).

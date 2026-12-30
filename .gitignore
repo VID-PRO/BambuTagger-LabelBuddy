@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+*.exe
+*.o
+*.obj
+test_core

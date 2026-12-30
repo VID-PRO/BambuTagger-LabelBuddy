@@ -1,0 +1,452 @@
+#include "web_ui.h"
+
+#include <ArduinoJson.h>
+#include <ESPmDNS.h>
+#include <WiFi.h>
+#include <WebServer.h>
+
+#include <algorithm>
+#include <string.h>
+#include <vector>
+
+#include "app_state.h"
+#include "config.h"
+#include "network.h"
+#include "ql_protocol.h"
+#include "web_page.h"
+
+namespace {
+
+WebServer s_web(80);
+uint32_t s_rebootAt = 0;
+char s_logBuf[6200];
+
+void copyText(char* dst, size_t dstSize, const char* src) {
+  if (!dst || dstSize == 0) return;
+  if (!src) src = "";
+  strncpy(dst, src, dstSize - 1);
+  dst[dstSize - 1] = '\0';
+}
+
+void trimInPlace(char* s) {
+  if (!s) return;
+  char* start = s;
+  while (*start == ' ' || *start == '\t' || *start == '\r' || *start == '\n') ++start;
+  if (start != s) memmove(s, start, strlen(start) + 1);
+  size_t n = strlen(s);
+  while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\t' || s[n - 1] == '\r' || s[n - 1] == '\n')) s[--n] = '\0';
+}
+
+void lowerInPlace(char* s) {
+  for (; *s; ++s) {
+    if (*s >= 'A' && *s <= 'Z') *s = static_cast<char>(*s - 'A' + 'a');
+  }
+}
+
+void sendJsonError(int code, const char* msg) {
+  DynamicJsonDocument doc(256);
+  doc["ok"] = false;
+  doc["error"] = msg;
+  String out;
+  serializeJson(doc, out);
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(code, "application/json; charset=utf-8", out);
+}
+
+void sendJsonOk() {
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
+}
+
+void scheduleReboot(uint32_t delayMs) {
+  if (s_rebootAt == 0) s_rebootAt = millis() + delayMs;
+  if (s_rebootAt == 0) s_rebootAt = 1;
+}
+
+const char* blePhaseText(uint8_t phase) {
+  switch (phase) {
+    case BLE_PHASE_SCANNING:
+      return "Suche CT221B";
+    case BLE_PHASE_CONNECTING:
+      return "Verbinde mit CT221B";
+    case BLE_PHASE_CONNECTED:
+      return "Verbunden";
+    case BLE_PHASE_ERROR:
+      return "Nicht verbunden";
+    default:
+      return "Getrennt";
+  }
+}
+
+const char* printerErrorText(const RuntimeState& st) {
+  if (!st.bleConnected) return "nicht verbunden";
+  switch (st.ctStatus) {
+    case 0x04:
+      return "Kein Papier";
+    case 0x05:
+      return "Deckel offen";
+    case 0x01:
+      return "Druckerfehler";
+    default:
+      return "Bereit";
+  }
+}
+
+void handleRoot() {
+  s_web.sendHeader("Cache-Control", "no-cache");
+  s_web.send_P(200, "text/html; charset=utf-8", kIndexHtml);
+}
+
+void handleStatus() {
+  const RuntimeState st = stateSnapshot();
+  AppConfig cfg;
+  stateLock();
+  cfg = g_config;
+  stateUnlock();
+
+  DynamicJsonDocument doc(8192);
+  doc["fw"] = CTBRIDGE_VERSION;
+  doc["uptime"] = millis() / 1000UL;
+  doc["heap"] = ESP.getFreeHeap();
+  doc["minHeap"] = ESP.getMinFreeHeap();
+  doc["host"] = cfg.hostname;
+
+  const bool sta = networkStaConnected();
+  const bool ap = networkApActive();
+  JsonObject w = doc.createNestedObject("wifi");
+  w["sta"] = sta;
+  w["ap"] = ap;
+  w["ssid"] = sta ? WiFi.SSID() : String(cfg.wifiSsid);
+  w["ip"] = sta ? WiFi.localIP().toString() : String("");
+  w["rssi"] = sta ? WiFi.RSSI() : 0;
+  w["apSsid"] = networkApSsid();
+  w["apPass"] = networkApPass();
+  w["apIp"] = networkApIp().toString();
+
+  JsonObject b = doc.createNestedObject("ble");
+  b["phase"] = st.blePhase;
+  b["phaseText"] = blePhaseText(st.blePhase);
+  b["connected"] = st.bleConnected;
+  b["device"] = st.bleDevice;
+  b["addr"] = st.bleAddr;
+  b["rssi"] = st.bleRssi;
+  b["mtu"] = st.bleMtu;
+  b["battery"] = st.battery;
+  b["ctStatusRaw"] = st.ctStatus;
+  b["errorText"] = printerErrorText(st);
+  b["lastError"] = st.lastError;
+
+  const ctbridge::TapeSpec* tape = ctbridge::findTapeSpec(cfg.qlTape);
+  JsonObject q = doc.createNestedObject("ql");
+  q["port"] = 9100;
+  q["tape"] = cfg.qlTape;
+  q["tapeLabel"] = tape ? tape->label : "";
+  q["client"] = st.clientConnected;
+  q["clientIp"] = st.clientIp;
+  q["jobs"] = st.jobs;
+  q["pages"] = st.pages;
+  q["errors"] = st.errors;
+  q["lastError"] = st.lastError;
+  q["lastInfo"] = st.lastInfo;
+  q["lastPrintAgo"] = st.lastPrintMs ? static_cast<long>((millis() - st.lastPrintMs) / 1000UL) : -1;
+  q["lastOutWidth"] = st.lastOutWidth;
+  q["lastOutRows"] = st.lastOutRows;
+  q["lastContentW"] = st.lastContentW;
+  q["lastContentH"] = st.lastContentH;
+  q["lastOffsetX"] = st.lastOffsetX;
+  q["lastOffsetY"] = st.lastOffsetY;
+  q["lastScale"] = st.lastScale;
+  q["lastSrcRows"] = st.lastSrcRows;
+  q["lastTape"] = st.lastTape;
+
+  JsonObject t = doc.createNestedObject("test");
+  t["busy"] = st.testBusy || st.testRequested;
+  t["ok"] = st.testOk;
+  t["message"] = st.testMessage;
+
+  JsonObject c = doc.createNestedObject("config");
+  c["wifiSsid"] = cfg.wifiSsid;
+  c["wifiPassSet"] = cfg.wifiPass[0] != '\0';
+  c["openNetwork"] = cfg.wifiPass[0] == '\0';
+  c["hostname"] = cfg.hostname;
+  c["qlTape"] = cfg.qlTape;
+  c["rollWidthMm"] = cfg.rollWidthMm;
+  c["printWidthMm"] = cfg.printWidthMm;
+  c["labelHeightMm"] = cfg.labelHeightMm;
+  c["gapMm"] = cfg.gapMm;
+  c["mediaMode"] = cfg.mediaMode;
+  c["density"] = cfg.density;
+  c["speed"] = cfg.speed;
+  c["sendMediaSetup"] = cfg.sendMediaSetup;
+  c["btName"] = cfg.btName;
+  c["btAddr"] = cfg.btAddr;
+
+  String out;
+  serializeJson(doc, out);
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(200, "application/json; charset=utf-8", out);
+}
+
+void handleConfigPost() {
+  if (!s_web.hasArg("plain") || s_web.arg("plain").length() == 0) {
+    sendJsonError(400, "Leerer Body");
+    return;
+  }
+  DynamicJsonDocument doc(2048);
+  const DeserializationError err = deserializeJson(doc, s_web.arg("plain"));
+  if (err) {
+    sendJsonError(400, "Ungueltiges JSON");
+    return;
+  }
+  if (!doc.is<JsonObject>()) {
+    sendJsonError(400, "JSON-Objekt erwartet");
+    return;
+  }
+
+  const RuntimeState st = stateSnapshot();
+  if (st.clientConnected) {
+    sendJsonError(409, "Waehrend eines Druckauftrags kann die Konfiguration nicht gespeichert werden.");
+    return;
+  }
+  if (st.testBusy || st.testRequested) {
+    sendJsonError(409, "Waehrend eines Testdrucks kann die Konfiguration nicht gespeichert werden.");
+    return;
+  }
+
+  AppConfig c;
+  stateLock();
+  c = g_config;
+  stateUnlock();
+  char addrTmp[40] = {0};
+
+  auto getString = [&](const char* key, char* dst, size_t dstSize) -> bool {
+    if (!doc.containsKey(key)) return true;
+    if (!doc[key].is<const char*>()) return false;
+    copyText(dst, dstSize, doc[key].as<const char*>());
+    return true;
+  };
+  auto getUInt = [&](const char* key, uint32_t& out) -> bool {
+    if (!doc.containsKey(key)) return true;
+    if (!doc[key].is<int>() && !doc[key].is<unsigned int>() && !doc[key].is<long>()) return false;
+    const long v = doc[key].as<long>();
+    if (v < 0 || v > 65535) return false;
+    out = static_cast<uint32_t>(v);
+    return true;
+  };
+  auto getBool = [&](const char* key, bool& out) -> bool {
+    if (!doc.containsKey(key)) return true;
+    if (!doc[key].is<bool>()) return false;
+    out = doc[key].as<bool>();
+    return true;
+  };
+
+  bool ok = true;
+  ok = ok && getString("wifiSsid", c.wifiSsid, sizeof(c.wifiSsid));
+  ok = ok && getString("hostname", c.hostname, sizeof(c.hostname));
+  ok = ok && getString("qlTape", c.qlTape, sizeof(c.qlTape));
+  ok = ok && getString("btName", c.btName, sizeof(c.btName));
+  ok = ok && getString("btAddr", addrTmp, sizeof(addrTmp));
+
+  // Password handling: empty input keeps the stored password, unless the open
+  // network checkbox was ticked.
+  bool openNetwork = false;
+  if (doc.containsKey("openNetwork")) {
+    if (!doc["openNetwork"].is<bool>()) ok = false;
+    else openNetwork = doc["openNetwork"].as<bool>();
+  }
+  if (openNetwork) {
+    c.wifiPass[0] = '\0';
+  } else if (doc.containsKey("wifiPass") && doc["wifiPass"].is<const char*>()) {
+    const char* pass = doc["wifiPass"].as<const char*>();
+    if (pass && pass[0] != '\0') copyText(c.wifiPass, sizeof(c.wifiPass), pass);
+  }
+
+  trimInPlace(c.hostname);
+  lowerInPlace(c.hostname);
+  trimInPlace(c.qlTape);
+  trimInPlace(c.btName);
+  trimInPlace(addrTmp);
+
+  uint32_t v = 0;
+  if (ok && getUInt("rollWidthMm", v)) c.rollWidthMm = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("printWidthMm", v)) c.printWidthMm = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("labelHeightMm", v)) c.labelHeightMm = static_cast<uint16_t>(v); else ok = false;
+  if (ok && getUInt("gapMm", v)) c.gapMm = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("mediaMode", v)) c.mediaMode = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("density", v)) c.density = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("speed", v)) c.speed = static_cast<uint8_t>(v); else ok = false;
+  if (ok) { ok = getBool("sendMediaSetup", c.sendMediaSetup); }
+
+  if (!ok) {
+    sendJsonError(400, "Ungueltiger Feldtyp in der Konfiguration.");
+    return;
+  }
+  if (!configNormalizeAddr(addrTmp, c.btAddr, sizeof(c.btAddr))) {
+    sendJsonError(400, "Bluetooth-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
+    return;
+  }
+  char vErr[128];
+  if (!configValidate(c, vErr, sizeof(vErr))) {
+    sendJsonError(400, vErr);
+    return;
+  }
+
+  stateLock();
+  g_config = c;
+  stateUnlock();
+  if (!configSave()) {
+    sendJsonError(500, "Konfiguration konnte nicht im Flash gespeichert werden.");
+    return;
+  }
+  logPrintf("Konfiguration gespeichert (QL-Band %s, CT221B %ux%u mm) - Neustart", c.qlTape, c.printWidthMm,
+            c.labelHeightMm);
+  sendJsonOk();
+  scheduleReboot(900);
+}
+
+void handleReboot() {
+  logPrintf("Neustart ueber Weboberflaeche angefordert");
+  sendJsonOk();
+  scheduleReboot(700);
+}
+
+void handleTestPrint() {
+  const RuntimeState st = stateSnapshot();
+  if (st.testBusy || st.testRequested) {
+    sendJsonError(409, "Ein Testdruck laeuft bereits.");
+    return;
+  }
+  if (st.clientConnected) {
+    sendJsonError(409, "Waehrend eines Druckauftrags ist kein Testdruck moeglich.");
+    return;
+  }
+  stateLock();
+  stateData().testRequested = true;
+  stateData().testBusy = true;
+  stateData().testOk = false;
+  copyText(stateData().testMessage, sizeof(stateData().testMessage), "Testdruck wird vorbereitet...");
+  stateUnlock();
+  logPrintf("Testdruck ueber Weboberflaeche angefordert");
+  sendJsonOk();
+}
+
+void handleBleReconnect() {
+  stateLock();
+  stateData().reconnectRequested = true;
+  stateUnlock();
+  logPrintf("BLE-Reconnect ueber Weboberflaeche angefordert");
+  sendJsonOk();
+}
+
+void handleBleForget() {
+  stateLock();
+  stateData().forgetRequested = true;
+  stateData().reconnectRequested = false;
+  stateUnlock();
+  logPrintf("BLE-Adresse vergessen ueber Weboberflaeche angefordert");
+  sendJsonOk();
+}
+
+void handleWifiScan() {
+  const RuntimeState st = stateSnapshot();
+  if (st.clientConnected || st.testBusy || st.testRequested) {
+    sendJsonError(409, "WLAN-Scan waehrend eines Druckauftrags nicht moeglich.");
+    return;
+  }
+
+  int n = WiFi.scanNetworks(false, false, false, 300);
+  if (n < 0) {
+    // In pure AP mode the station interface may need to be enabled for a scan.
+    WiFi.mode(WIFI_AP_STA);
+    delay(100);
+    n = WiFi.scanNetworks(false, false, false, 300);
+  }
+
+  struct Net {
+    String ssid;
+    int rssi;
+    bool enc;
+  };
+  std::vector<Net> nets;
+  for (int i = 0; i < n; ++i) {
+    const String ssid = WiFi.SSID(i);
+    if (ssid.length() == 0) continue;
+    bool seen = false;
+    for (const Net& e : nets) {
+      if (e.ssid == ssid) {
+        seen = true;
+        break;
+      }
+    }
+    if (seen) continue;
+    Net e;
+    e.ssid = ssid;
+    e.rssi = WiFi.RSSI(i);
+    e.enc = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+    nets.push_back(e);
+  }
+  WiFi.scanDelete();
+  std::sort(nets.begin(), nets.end(), [](const Net& a, const Net& b) { return a.rssi > b.rssi; });
+
+  DynamicJsonDocument doc(6144);
+  JsonArray arr = doc.to<JsonArray>();
+  const size_t limit = std::min<size_t>(nets.size(), 25);
+  for (size_t i = 0; i < limit; ++i) {
+    JsonObject o = arr.createNestedObject();
+    o["ssid"] = nets[i].ssid;
+    o["rssi"] = nets[i].rssi;
+    o["enc"] = nets[i].enc;
+  }
+  String out;
+  serializeJson(doc, out);
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(200, "application/json; charset=utf-8", out);
+}
+
+void handleLogs() {
+  logCopy(s_logBuf, sizeof(s_logBuf));
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(200, "text/plain; charset=utf-8", s_logBuf);
+}
+
+void handleNotFound() {
+  if (s_web.method() == HTTP_GET && networkApActive() && !s_web.uri().startsWith("/api/")) {
+    const String target = String("http://") + networkApIp().toString() + "/";
+    s_web.sendHeader("Location", target, true);
+    s_web.send(302, "text/plain; charset=utf-8", "Konfiguration: " + target);
+    return;
+  }
+  if (s_web.uri().startsWith("/api/")) {
+    sendJsonError(404, "Unbekannte API-Adresse");
+  } else {
+    s_web.send(404, "text/plain; charset=utf-8", "Nicht gefunden");
+  }
+}
+
+}  // namespace
+
+void webBegin() {
+  s_web.on("/", HTTP_GET, handleRoot);
+  s_web.on("/api/status", HTTP_GET, handleStatus);
+  s_web.on("/api/config", HTTP_POST, handleConfigPost);
+  s_web.on("/api/reboot", HTTP_POST, handleReboot);
+  s_web.on("/api/test", HTTP_POST, handleTestPrint);
+  s_web.on("/api/ble/reconnect", HTTP_POST, handleBleReconnect);
+  s_web.on("/api/ble/forget", HTTP_POST, handleBleForget);
+  s_web.on("/api/scan/wifi", HTTP_GET, handleWifiScan);
+  s_web.on("/api/logs", HTTP_GET, handleLogs);
+  s_web.onNotFound(handleNotFound);
+  s_web.begin();
+  logPrintf("Weboberflaeche auf Port 80 gestartet");
+}
+
+void webLoop() {
+  s_web.handleClient();
+  if (s_rebootAt != 0 && static_cast<int32_t>(millis() - s_rebootAt) >= 0) {
+    s_rebootAt = 1;
+    logPrintf("Starte neu...");
+    Serial.flush();
+    delay(100);
+    ESP.restart();
+  }
+}
