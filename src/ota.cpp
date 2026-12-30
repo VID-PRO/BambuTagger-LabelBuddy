@@ -17,7 +17,14 @@
 
 namespace {
 
-constexpr const char* kApiLatest = "https://api.github.com/repos/VID-PRO/BambuTagger-LabelBuddy/releases/latest";
+// GitHub serves the assets of the latest published release under these stable
+// redirect URLs. This avoids the GitHub API JSON (8+ kB, low heap headroom on
+// the Atom Lite) and its unauthenticated rate limit.
+constexpr const char* kManifestUrl =
+    "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.json";
+constexpr const char* kFirmwareUrl =
+    "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.bin";
+constexpr const char* kReleaseUrl = "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest";
 constexpr const char* kUserAgent = "BambuTagger-LabelBuddy/" LABELBUDDY_VERSION;
 // The min_spiffs partition table provides 0x1E0000 byte app slots.
 constexpr size_t kMaxFirmwareSize = 0x1D0000;
@@ -98,7 +105,9 @@ bool fetchText(const char* url, String& out, char* err, size_t errLen) {
       return false;
     }
     const int code = http.GET();
-    if (code != HTTP_CODE_OK) {
+    if (code == HTTP_CODE_NOT_FOUND) {
+      setError(err, errLen, "Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)");
+    } else if (code != HTTP_CODE_OK) {
       char msg[96];
       snprintf(msg, sizeof(msg), "Download fehlgeschlagen (HTTP %d)", code);
       setError(err, errLen, msg);
@@ -114,119 +123,46 @@ bool fetchText(const char* url, String& out, char* err, size_t errLen) {
   return ok;
 }
 
-// Reads the latest GitHub release and its firmware.json manifest into the
-// s_* globals. Keeps the large JSON document scoped so its memory is free
-// before the firmware download starts.
+// Reads firmware.json from the latest GitHub release via the stable
+// /releases/latest/download/ redirect and fills the s_* globals.
 bool fetchLatest(char* err, size_t errLen) {
-  String manifestUrl;
-  String firmwareUrl;
+  setProgress(-1, "Frage GitHub nach dem neuesten Release ab...");
   String manifestText;
-  char tag[40] = {0};
-  char apiReleaseUrl[192] = {0};
+  if (!fetchText(kManifestUrl, manifestText, err, errLen)) return false;
 
-  {
-    setProgress(-1, "Frage GitHub nach dem neuesten Release ab...");
-    WiFiClientSecure client;
-    client.setInsecure();  // Manifest SHA-256 is the integrity anchor (TLS best effort).
-    HTTPClient http;
-    http.setTimeout(20000);
-    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    http.setRedirectLimit(5);
-    http.setUserAgent(kUserAgent);
-    http.addHeader("Accept", "application/vnd.github+json");
-    if (!http.begin(client, kApiLatest)) {
-      setError(err, errLen, "GitHub-API konnte nicht verbunden werden");
-      return false;
-    }
-    const int code = http.GET();
-    if (code == 404) {
-      http.end();
-      setError(err, errLen, "Noch kein GitHub-Release vorhanden");
-      return false;
-    }
-    if (code != HTTP_CODE_OK) {
-      char msg[96];
-      snprintf(msg, sizeof(msg), "GitHub-API antwortet mit HTTP %d", code);
-      http.end();
-      setError(err, errLen, msg);
-      return false;
-    }
-
-    DynamicJsonDocument filter(1024);
-    filter["tag_name"] = true;
-    filter["html_url"] = true;
-    filter["assets"][0]["name"] = true;
-    filter["assets"][0]["browser_download_url"] = true;
-    DynamicJsonDocument doc(6144);
-    const DeserializationError je = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
-    http.end();
-    if (je) {
-      setError(err, errLen, "GitHub-Release konnte nicht gelesen werden");
-      return false;
-    }
-    copyText(tag, sizeof(tag), doc["tag_name"] | "");
-    copyText(apiReleaseUrl, sizeof(apiReleaseUrl), doc["html_url"] | "");
-    JsonArray assets = doc["assets"].as<JsonArray>();
-    for (JsonObject a : assets) {
-      const char* name = a["name"] | "";
-      const char* url = a["browser_download_url"] | "";
-      if (strcmp(name, "firmware.json") == 0) manifestUrl = url;
-      if (strcmp(name, "firmware.bin") == 0) firmwareUrl = url;
-    }
-  }
-
-  if (manifestUrl.length() == 0) {
-    setError(err, errLen, "Release enthaelt keine firmware.json (bitte Release-Workflow neu ausfuehren)");
+  DynamicJsonDocument m(768);
+  const DeserializationError je = deserializeJson(m, manifestText);
+  if (je) {
+    char msg[96];
+    snprintf(msg, sizeof(msg), "firmware.json nicht lesbar (%s)", je.c_str());
+    setError(err, errLen, msg);
     return false;
   }
-  if (firmwareUrl.length() == 0) {
-    setError(err, errLen, "Release enthaelt keine firmware.bin");
+  const char* ver = m["version"] | "";
+  const char* sha = m["sha256"] | "";
+  const size_t size = m["size"] | 0;
+  const char* file = m["file"] | "firmware.bin";
+  if (!validVersion(ver)) {
+    setError(err, errLen, "firmware.json enthaelt keine gueltige Version");
     return false;
   }
-  if (!fetchText(manifestUrl.c_str(), manifestText, err, errLen)) return false;
-
-  {
-    DynamicJsonDocument m(1024);
-    const DeserializationError je = deserializeJson(m, manifestText);
-    if (je) {
-      setError(err, errLen, "firmware.json ist ungueltig");
-      return false;
-    }
-    const char* ver = m["version"] | "";
-    const char* sha = m["sha256"] | "";
-    size_t size = m["size"] | 0;
-    const char* file = m["file"] | "firmware.bin";
-    if (!validVersion(ver)) {
-      setError(err, errLen, "firmware.json enthaelt keine gueltige Version");
-      return false;
-    }
-    if (!validSha256(sha)) {
-      setError(err, errLen, "firmware.json enthaelt keine gueltige SHA-256-Pruefsumme");
-      return false;
-    }
-    if (size < 65536 || size > kMaxFirmwareSize) {
-      setError(err, errLen, "Firmwaregroesse in firmware.json ist unplausibel");
-      return false;
-    }
-    if (strcmp(file, "firmware.bin") != 0) {
-      setError(err, errLen, "firmware.json verweist auf eine unbekannte Datei");
-      return false;
-    }
-    copyText(s_latestVersion, sizeof(s_latestVersion), ver);
-    lowerCopy(s_sha256, sizeof(s_sha256), sha);
-    s_firmwareSize = size;
-  }
-
-  copyText(s_assetUrl, sizeof(s_assetUrl), firmwareUrl.c_str());
-  if (tag[0] == '\0' && apiReleaseUrl[0] == '\0') {
-    setError(err, errLen, "Release-Informationen unvollstaendig");
+  if (!validSha256(sha)) {
+    setError(err, errLen, "firmware.json enthaelt keine gueltige SHA-256-Pruefsumme");
     return false;
   }
-  if (apiReleaseUrl[0]) {
-    copyText(s_releaseUrl, sizeof(s_releaseUrl), apiReleaseUrl);
-  } else {
-    snprintf(s_releaseUrl, sizeof(s_releaseUrl), "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/tag/%s", tag);
+  if (size < 65536 || size > kMaxFirmwareSize) {
+    setError(err, errLen, "Firmwaregroesse in firmware.json ist unplausibel");
+    return false;
   }
+  if (strcmp(file, "firmware.bin") != 0) {
+    setError(err, errLen, "firmware.json verweist auf eine unbekannte Datei");
+    return false;
+  }
+  copyText(s_latestVersion, sizeof(s_latestVersion), ver);
+  lowerCopy(s_sha256, sizeof(s_sha256), sha);
+  s_firmwareSize = size;
+  copyText(s_assetUrl, sizeof(s_assetUrl), kFirmwareUrl);
+  copyText(s_releaseUrl, sizeof(s_releaseUrl), kReleaseUrl);
   return true;
 }
 

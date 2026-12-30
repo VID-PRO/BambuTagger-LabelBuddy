@@ -287,10 +287,13 @@ Ohne Tag/Umgebungsvariable meldet ein lokaler Build `0.0.0-dev`.
 Die Firmware kann sich direkt aus dem neuesten **veröffentlichten GitHub-Release** aktualisieren – ohne USB-Kabel und
 ohne PlatformIO. In der Weboberfläche gibt es dafür die Karte **Firmware-Update (GitHub)**:
 
-1. **Nach Update suchen** fragt die GitHub-API nach dem neuesten Release, lädt dessen `firmware.json` und vergleicht
-   die Version mit der installierten Firmware (`LABELBUDDY_VERSION`).
-2. **Auf vX.Y.Z aktualisieren** lädt `firmware.bin` (nur das App-Image) aus dem Release in den inaktiven OTA-Slot,
-   berechnet während des Downloads die SHA-256-Prüfsumme und vergleicht sie mit `firmware.json`.
+1. **Nach Update suchen** lädt `firmware.json` über die stabile GitHub-Release-URL
+   `https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.json` (kein API-Token, kein
+   API-Ratelimit, kein großes Release-JSON auf dem Atom Lite) und vergleicht die Version mit der installierten
+   Firmware (`LABELBUDDY_VERSION`).
+2. **Auf vX.Y.Z aktualisieren** lädt `firmware.bin` über
+   `…/releases/latest/download/firmware.bin` (nur das App-Image) in den inaktiven OTA-Slot, berechnet während des
+   Downloads die SHA-256-Prüfsumme und vergleicht sie mit `firmware.json`.
 3. Nur wenn Größe und Prüfsumme exakt passen, wird das Image mit `Update.end(true)` als bootfähig markiert und der
    Atom Lite startet neu. Bei jedem Fehler (Abbruch, Hash-Abweichung, Flash-Fehler) wird der OTA-Slot verworfen und die
    bisherige Firmware läuft weiter.
@@ -299,7 +302,8 @@ Voraussetzungen und Verhalten:
 
 * Das Gerät muss im **WLAN (STA) mit Internetzugang** sein; im reinen Konfigurations-AP ist OTA nicht möglich.
 * Das Release muss mit dem Release-Workflow gebaut worden sein und `firmware.json` + `firmware.bin` enthalten.
-  Solange es kein veröffentlichtes Release gibt, meldet die Suche „Noch kein GitHub-Release vorhanden“.
+  Solange es kein veröffentlichtes Release (oder kein Manifest darin) gibt, meldet die Suche
+  „Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)“.
 * Der Partitionstisch (`min_spiffs.csv`) hat zwei 1,9-MB-App-Slots; die Firmware ist mit ca. 1,36 MB klein genug.
 * Während Suche/Download/Installation pausiert der Druckdienst, die BLE-Verbindung zum CT221B wird vorübergehend
   getrennt (schafft RAM für TLS) und automatisch wieder aufgebaut, sofern kein Neustart erfolgt. Konfigurations-
@@ -566,10 +570,9 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |
 | Testetikett wird gedruckt, aber BambuTagger nicht | Dann funktioniert die BLE-Strecke; Problem liegt bei TCP/Band-Einstellungen. Virtuelles Band und BambuTagger-Medium abgleichen, IP/Port prüfen. |
 | Kein Zugriff auf `bambutagger-labelbuddy.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
-| OTA: „Noch kein GitHub-Release vorhanden“ | Es gibt noch kein veröffentlichtes Release. Ein Release mit Tag `vX.Y.Z` anlegen und veröffentlichen; die Release-Action muss `firmware.json` und `firmware.bin` anhängen. |
-| OTA: „Release enthaelt keine firmware.json“ | Das Release wurde mit einer älteren Action oder manuell ohne Manifest erstellt. Release-Workflow neu ausführen bzw. Release mit den Asset-Dateien neu veröffentlichen. |
-| OTA: „GitHub-API antwortet mit HTTP 403“ | Meist das anonyme GitHub-API-Ratelimit (60 Abfragen/Stunde pro IP). Später erneut versuchen. |
-| OTA: „Download fehlgeschlagen (HTTP 404/502)“ oder Hash-Fehler | Release-Assets unvollständig oder Download gestört. Release prüfen und Update erneut starten; die alte Firmware bleibt in jedem Fehlerfall aktiv. |
+| OTA: „Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)“ | Es gibt noch kein veröffentlichtes Release oder dem Release fehlen `firmware.json`/`firmware.bin`. Ein Release mit Tag `vX.Y.Z` anlegen und veröffentlichen; die Release-Action muss die Dateien anhängen. |
+| OTA: „firmware.json nicht lesbar“ oder „Download fehlgeschlagen (HTTP 5xx)“ | Manifest/Asset unvollständig oder GitHub gerade nicht erreichbar. Release prüfen und Update erneut starten; die alte Firmware bleibt in jedem Fehlerfall aktiv. |
+| OTA: Hash-Fehler | Zwischen Manifest- und Firmware-Download wurde ein neues Release veröffentlicht oder der Download war unvollständig. Erneut suchen und installieren. |
 | OTA-Button ausgegraut / „Waehrend eines Druckauftrags…“ | Gerade läuft ein Druck- oder Testauftrag bzw. ein anderes OTA. Warten, bis die Karte „Druckbereit“ zeigt, und erneut versuchen. |
 
 ---
