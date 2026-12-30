@@ -12,6 +12,7 @@
 #include "app_state.h"
 #include "config.h"
 #include "network.h"
+#include "ota.h"
 #include "ql_protocol.h"
 #include "web_assets.h"
 #include "web_page.h"
@@ -130,6 +131,12 @@ void handleStatus() {
   doc["uptime"] = millis() / 1000UL;
   doc["heap"] = ESP.getFreeHeap();
   doc["minHeap"] = ESP.getMinFreeHeap();
+  doc["heapTotal"] = ESP.getHeapSize();
+  doc["sketch"] = ESP.getSketchSize();
+  doc["freeSketch"] = ESP.getFreeSketchSpace();
+  doc["chip"] = ESP.getChipModel();
+  doc["cpuMhz"] = ESP.getCpuFreqMHz();
+  doc["mac"] = WiFi.macAddress();
   doc["host"] = cfg.hostname;
 
   const bool sta = networkStaConnected();
@@ -185,6 +192,16 @@ void handleStatus() {
   t["ok"] = st.testOk;
   t["message"] = st.testMessage;
 
+  JsonObject o = doc.createNestedObject("ota");
+  o["busy"] = st.otaBusy;
+  o["percent"] = st.otaPercent;
+  o["checked"] = st.otaChecked;
+  o["available"] = st.otaUpdateAvailable;
+  o["latest"] = st.otaLatestVersion;
+  o["status"] = st.otaStatus;
+  o["releaseUrl"] = st.otaReleaseUrl;
+  o["current"] = CTBRIDGE_VERSION;
+
   JsonObject c = doc.createNestedObject("config");
   c["wifiSsid"] = cfg.wifiSsid;
   c["wifiPassSet"] = cfg.wifiPass[0] != '\0';
@@ -234,6 +251,10 @@ void handleConfigPost() {
   }
   if (st.testBusy || st.testRequested) {
     sendJsonError(409, "Waehrend eines Testdrucks kann die Konfiguration nicht gespeichert werden.");
+    return;
+  }
+  if (st.otaBusy) {
+    sendJsonError(409, "Waehrend eines Firmware-Updates kann die Konfiguration nicht gespeichert werden.");
     return;
   }
 
@@ -332,6 +353,10 @@ void handleConfigPost() {
 }
 
 void handleReboot() {
+  if (stateSnapshot().otaBusy) {
+    sendJsonError(409, "Waehrend eines Firmware-Updates ist kein Neustart moeglich.");
+    return;
+  }
   logPrintf("Neustart ueber Weboberflaeche angefordert");
   sendJsonOk();
   scheduleReboot(700);
@@ -345,6 +370,10 @@ void handleTestPrint() {
   }
   if (st.clientConnected) {
     sendJsonError(409, "Waehrend eines Druckauftrags ist kein Testdruck moeglich.");
+    return;
+  }
+  if (st.otaBusy) {
+    sendJsonError(409, "Waehrend eines Firmware-Updates ist kein Testdruck moeglich.");
     return;
   }
   stateLock();
@@ -374,8 +403,56 @@ void handleBleForget() {
   sendJsonOk();
 }
 
+void handleOtaCheck() {
+  const RuntimeState st = stateSnapshot();
+  if (st.otaBusy) {
+    sendJsonError(409, "Ein Firmware-Update laeuft bereits.");
+    return;
+  }
+  if (st.clientConnected || st.testBusy || st.testRequested) {
+    sendJsonError(409, "Waehrend eines Druckauftrags ist keine Update-Suche moeglich.");
+    return;
+  }
+  if (!networkStaConnected()) {
+    sendJsonError(409, "Keine WLAN-Verbindung - GitHub-Update nicht moeglich.");
+    return;
+  }
+  if (!otaStartCheck()) {
+    sendJsonError(409, "Update-Suche konnte nicht gestartet werden.");
+    return;
+  }
+  logPrintf("OTA-Suche ueber Weboberflaeche angefordert");
+  sendJsonOk();
+}
+
+void handleOtaUpdate() {
+  const RuntimeState st = stateSnapshot();
+  if (st.otaBusy) {
+    sendJsonError(409, "Ein Firmware-Update laeuft bereits.");
+    return;
+  }
+  if (st.clientConnected || st.testBusy || st.testRequested) {
+    sendJsonError(409, "Waehrend eines Druckauftrags ist kein Firmware-Update moeglich.");
+    return;
+  }
+  if (!networkStaConnected()) {
+    sendJsonError(409, "Keine WLAN-Verbindung - GitHub-Update nicht moeglich.");
+    return;
+  }
+  if (!otaStartUpdate()) {
+    sendJsonError(409, "Firmware-Update konnte nicht gestartet werden.");
+    return;
+  }
+  logPrintf("Firmware-Update ueber Weboberflaeche angefordert");
+  sendJsonOk();
+}
+
 void handleWifiScan() {
   const RuntimeState st = stateSnapshot();
+  if (st.otaBusy) {
+    sendJsonError(409, "WLAN-Scan waehrend eines Firmware-Updates nicht moeglich.");
+    return;
+  }
   if (st.clientConnected || st.testBusy || st.testRequested) {
     sendJsonError(409, "WLAN-Scan waehrend eines Druckauftrags nicht moeglich.");
     return;
@@ -457,6 +534,7 @@ void webBegin() {
   s_web.on("/favicon.ico", HTTP_GET, handleFaviconIco);
   s_web.on("/favicon.svg", HTTP_GET, handleFaviconSvg);
   s_web.on("/assets/logo.png", HTTP_GET, handleLogoPng);
+  s_web.on("/assets/bambutagger.png", HTTP_GET, handleAppleIcon);
   s_web.on("/assets/apple-touch-icon.png", HTTP_GET, handleAppleIcon);
   s_web.on("/api/status", HTTP_GET, handleStatus);
   s_web.on("/api/config", HTTP_POST, handleConfigPost);
@@ -464,6 +542,8 @@ void webBegin() {
   s_web.on("/api/test", HTTP_POST, handleTestPrint);
   s_web.on("/api/ble/reconnect", HTTP_POST, handleBleReconnect);
   s_web.on("/api/ble/forget", HTTP_POST, handleBleForget);
+  s_web.on("/api/ota/check", HTTP_POST, handleOtaCheck);
+  s_web.on("/api/ota/update", HTTP_POST, handleOtaUpdate);
   s_web.on("/api/scan/wifi", HTTP_GET, handleWifiScan);
   s_web.on("/api/logs", HTTP_GET, handleLogs);
   s_web.onNotFound(handleNotFound);

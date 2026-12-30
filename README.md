@@ -30,10 +30,11 @@ Die Host-Unit-Tests des Protokollkerns laufen mit 408 Prüfungen fehlerfrei.
 | **Streaming** | Nur das Ziel-Bitmap liegt im RAM (Standard 48 × 240 Byte = 11,5 kB), keine QL-Seitenpuffer – funktioniert ohne PSRAM auf dem Atom Lite |
 | **Bluetooth** | BLE-Central (NimBLE), Microchip-Transparent-UART-Service des CT221B, MTU-Verhandlung, Write ohne Response, automatischer Reconnect |
 | **Mehrseitige Aufträge** | Jede Seite wird einzeln gedruckt und mit einem „Printing completed“-Status bestätigt |
-| **Weboberfläche** | BambuTagger-Logo und Favicon, Einrichtung in getrennten Karten (WLAN, QL-Band, CT221B-Etikett, Bluetooth), Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, BLE neu verbinden/vergessen |
+| **Weboberfläche** | Look &amp; Feel wie beim BambuTagger-Gateway: Sidebar-Navigation (Übersicht, Drucker, Netzwerk, Firmware, Anleitung), Live-Status-Leiste, große Karten, Mint-Akzent, BambuTagger-Logo und Favicon; Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, GitHub-OTA, BLE neu verbinden/vergessen |
 | **Ausrichtung** | Automatische Korrektur des 90°-Links-Drehs von BambuTagger/Bambuddy sowie manuell 0°, 90° rechts, 90° links |
 | **Einpassung** | Proportional (Seitenverhältnis, kein Hochskalieren) oder **Etikett füllen** (nutzt die volle nutzbare Breite und Höhe), mit einstellbarem Sicherheitsrand (0–5 mm) |
 | **Netzwerk** | mDNS (`ctlabel-bt2wifi.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
+| **GitHub-OTA** | Firmware-Update direkt aus dem neuesten GitHub-Release: Version prüfen, `firmware.bin` mit Fortschrittsanzeige laden, SHA-256 gegen `firmware.json` prüfen, in den OTA-Slot schreiben und neu starten |
 | **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
 
 ---
@@ -181,15 +182,16 @@ automatisch zu jedem **veröffentlichten GitHub-Release**:
    * Host-Unit-Tests (`408 checks, 0 failures`)
    * Prüfung, ob Logo/Favicons in `src/web_assets.*` aktuell sind
    * Firmware-Build für `m5stack-atom` inkl. Versionsstempel aus dem Tag (`scripts/version.py` → `src/build_version.h`)
-   * Factory-Image und App-Image
+   * Factory-Image, App-Image und OTA-Manifest (`firmware.json` mit Version, Größe und SHA-256)
    * Anhängen der Dateien an das Release
 3. Am Release hängen anschließend:
 
 | Datei | Inhalt | Flash-Adresse |
 | --- | --- | --- |
 | `CtLabel-BT2Wifi.bin` | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
-| `firmware.bin` | Nur App-Image (für Updates / OTA-Slot) | `0x10000` |
-| `SHA256SUMS.txt` | SHA-256-Prüfsummen | – |
+| `firmware.bin` | Nur App-Image (für GitHub-OTA und manuelles Flashen) | `0x10000` |
+| `firmware.json` | OTA-Manifest: Version, Dateigröße und SHA-256 von `firmware.bin` | – |
+| `SHA256SUMS.txt` | SHA-256-Prüfsummen aller Release-Dateien | – |
 
 Factory-Image per esptool flashen (z. B. im Download-Ordner):
 
@@ -206,6 +208,36 @@ CTBRIDGE_VERSION=v1.2.3 pio run -e atom
 ```
 
 Ohne Tag/Umgebungsvariable meldet ein lokaler Build `0.0.0-dev`.
+
+### GitHub-OTA (Firmware-Update aus der Weboberfläche)
+
+Die Firmware kann sich direkt aus dem neuesten **veröffentlichten GitHub-Release** aktualisieren – ohne USB-Kabel und
+ohne PlatformIO. In der Weboberfläche gibt es dafür die Karte **Firmware-Update (GitHub)**:
+
+1. **Nach Update suchen** fragt die GitHub-API nach dem neuesten Release, lädt dessen `firmware.json` und vergleicht
+   die Version mit der installierten Firmware (`CTBRIDGE_VERSION`).
+2. **Auf vX.Y.Z aktualisieren** lädt `firmware.bin` (nur das App-Image) aus dem Release in den inaktiven OTA-Slot,
+   berechnet während des Downloads die SHA-256-Prüfsumme und vergleicht sie mit `firmware.json`.
+3. Nur wenn Größe und Prüfsumme exakt passen, wird das Image mit `Update.end(true)` als bootfähig markiert und der
+   Atom Lite startet neu. Bei jedem Fehler (Abbruch, Hash-Abweichung, Flash-Fehler) wird der OTA-Slot verworfen und die
+   bisherige Firmware läuft weiter.
+
+Voraussetzungen und Verhalten:
+
+* Das Gerät muss im **WLAN (STA) mit Internetzugang** sein; im reinen Konfigurations-AP ist OTA nicht möglich.
+* Das Release muss mit dem Release-Workflow gebaut worden sein und `firmware.json` + `firmware.bin` enthalten.
+  Solange es kein veröffentlichtes Release gibt, meldet die Suche „Noch kein GitHub-Release vorhanden“.
+* Der Partitionstisch (`min_spiffs.csv`) hat zwei 1,9-MB-App-Slots; die Firmware ist mit ca. 1,36 MB klein genug.
+* Während Suche/Download/Installation pausiert der Druckdienst, die BLE-Verbindung zum CT221B wird vorübergehend
+  getrennt (schafft RAM für TLS) und automatisch wieder aufgebaut, sofern kein Neustart erfolgt. Konfigurations-
+  speichern, Testdruck und manueller Neustart sind währenddessen gesperrt.
+* Der Fortschritt (Prozentbalken) und die Statusmeldung werden alle 2 s über `/api/status` aktualisiert; nach einem
+  erfolgreichen Update lädt die Seite automatisch neu und zeigt die neue Version.
+* API-Endpunkte: `POST /api/ota/check` und `POST /api/ota/update` (nur mit WLAN-Verbindung und ohne laufenden Druck).
+* Integrität: Das Manifest kommt über HTTPS von GitHub; die ESP32-TLS-Verbindung prüft das Serverzertifikat derzeit
+  nicht (`setInsecure()`), die eigentliche Absicherung gegen Übertragungsfehler ist die SHA-256-Prüfung gegen
+  `firmware.json` aus demselben Release. Es gibt keine kryptografische Signatur der Firmware – ein kompromittiertes
+  GitHub-Konto könnte ein anderes Image veröffentlichen.
 
 ### Ersteinrichtung
 
@@ -262,10 +294,22 @@ Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 �
 
 ## Weboberfläche
 
-Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar und funktioniert ohne externe Ressourcen. Logo und Favicon
-sind direkt in die Firmware eingebettet (`Logo/klein.png`, `Logo/favicon.svg`, `Logo/favicon.ico`, `Logo/bambutagger.png`);
-die Einrichtung ist in separate Karten für **WLAN**, **Brother QL-600 (virtuell)**, **CT221B-Etikett** und **Bluetooth**
-gegliedert.
+Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar, funktioniert ohne externe Ressourcen und folgt dem
+Look &amp; Feel des **BambuTagger-Gateway**: dunkle Flächen, Mint-Akzent, Sidebar mit Logo und Navigation, große
+Hero-Überschriften, Karten mit Eyebrow/Title und eine Live-Status-Leiste rechts (auf schmalen Bildschirmen ausblendet).
+Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png` für die Sidebar,
+`Logo/favicon.svg`, `Logo/favicon.ico`, `Logo/klein.png`).
+
+| Seite | Inhalt |
+| --- | --- |
+| **Übersicht** | Hero mit Bridge-Status, Kennzahlen (Aufträge, Etiketten, Fehler, Laufzeit), QL-600-Adresse mit Kopierbutton, letzter Druck/Umwandlung, Testetikett-Button, Live-Protokoll |
+| **Drucker** | Virtuelles QL-Band, CT221B-Zielmedium (Breite/Höhe/Lücke/Dichte/Tempo), Ausrichtung, Einpassung, Sicherheitsrand, Medien-Setup, Bluetooth-Verbindung und BLE-Adresse |
+| **Netzwerk** | Aktueller WLAN-/Hotspot-Status, WLAN-Scan, SSID/Passwort, Hostname, offenes WLAN |
+| **Firmware** | Gerät &amp; Version, RAM-/Flash-Auslastung, GitHub-OTA mit Fortschrittsbalken und Status, Neustart |
+| **Anleitung** | BambuTagger/Bambuddy-Einrichtung, Bandtabelle, Tipps zu Ausrichtung/Einpassung, LED- und Tastenerklärung |
+
+Änderungen an WLAN, Band, Etikett, Ausrichtung/Einpassung und Bluetooth werden mit **Speichern &amp; neu starten**
+übernommen (auf den Seiten Netzwerk und Drucker).
 
 * **Drucker & Verbindung:** BLE-Status, Gerätename, Adresse, RSSI, MTU, Akkustand (falls der CT221B ihn meldet),
   Etikettenstatus, Buttons **Verbindung neu aufbauen** / **BLE-Adresse vergessen**.
@@ -412,12 +456,14 @@ src/
   web_assets.h/.cpp         eingebettetes BambuTagger-Logo und Favicons (PROGMEM, generiert)
   ble_printer.h/.cpp        NimBLE-Central, Scan/Connect, BLE-Writes, Benachrichtigungen
   print_server.h/.cpp       TCP-Port 9100, QL-Handler, Status, Testdruck
+  ota.h/.cpp                GitHub-Release-OTA: API, Manifest, SHA-256, Update.h, Fortschritt
   ql_protocol.h/.cpp        QL-Rasterparser, Bandtabelle, Konverter, TSPL-Builder (Arduino-frei)
   test_pattern.h/.cpp       Testetikett (Bitmap)
-  app_state.h/.cpp          gemeinsamer Status, Log-Ringpuffer
+  app_state.h/.cpp          gemeinsamer Status (inkl. OTA), Log-Ringpuffer
   version.h                 Versions-Fallback (build_version.h wird generiert)
 scripts/version.py          PlatformIO-Extra-Script: Version aus Release-Tag/Git-Tag
-.github/workflows/release.yml  GitHub Action: Tests, Build, Factory-Image, Release-Anhang
+scripts/make_manifest.py    erzeugt dist/firmware.json (Version, Größe, SHA-256) für OTA
+.github/workflows/release.yml  GitHub Action: Tests, Build, Factory-Image, OTA-Manifest, Release-Anhang
 test/test_core.cpp          Host-Unit-Tests (inkl. Ausrichtung/Skalierung)
 tools/send_test_job.py      QL-600-Testauftrag per TCP senden
 tools/embed_assets.py       Logo/Favicons aus Logo/ in src/web_assets.* einbetten
@@ -447,6 +493,11 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |
 | Testetikett wird gedruckt, aber BambuTagger nicht | Dann funktioniert die BLE-Strecke; Problem liegt bei TCP/Band-Einstellungen. Virtuelles Band und BambuTagger-Medium abgleichen, IP/Port prüfen. |
 | Kein Zugriff auf `ctlabel-bt2wifi.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
+| OTA: „Noch kein GitHub-Release vorhanden“ | Es gibt noch kein veröffentlichtes Release. Ein Release mit Tag `vX.Y.Z` anlegen und veröffentlichen; die Release-Action muss `firmware.json` und `firmware.bin` anhängen. |
+| OTA: „Release enthaelt keine firmware.json“ | Das Release wurde mit einer älteren Action oder manuell ohne Manifest erstellt. Release-Workflow neu ausführen bzw. Release mit den Asset-Dateien neu veröffentlichen. |
+| OTA: „GitHub-API antwortet mit HTTP 403“ | Meist das anonyme GitHub-API-Ratelimit (60 Abfragen/Stunde pro IP). Später erneut versuchen. |
+| OTA: „Download fehlgeschlagen (HTTP 404/502)“ oder Hash-Fehler | Release-Assets unvollständig oder Download gestört. Release prüfen und Update erneut starten; die alte Firmware bleibt in jedem Fehlerfall aktiv. |
+| OTA-Button ausgegraut / „Waehrend eines Druckauftrags…“ | Gerade läuft ein Druck- oder Testauftrag bzw. ein anderes OTA. Warten, bis die Karte „Druckbereit“ zeigt, und erneut versuchen. |
 
 ---
 
@@ -459,6 +510,8 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 * Der erste BLE-Verbindungsaufbau kann einige Sekunden dauern; bei sehr langer Etikettenhöhe (bis 250 mm) entsprechend
   länger für die BLE-Übertragung.
 * Keine Authentifizierung auf Port 9100 oder der Weboberfläche.
+* GitHub-OTA prüft die SHA-256-Prüfsumme gegen `firmware.json` aus dem Release, aber nicht die TLS-Zertifikatskette
+  des GitHub-Servers und besitzt keine eigene kryptografische Signatur (siehe Abschnitt GitHub-OTA).
 * Der komplette Pfad (TCP-Status, QL-Rasterparser, Konverter, BLE-Übertragung, Testetikett) wurde auf einem
   M5Stack Atom Lite mit einem CT221B-R2RF verifiziert. Die Einbindung in eine konkrete BambuTagger-/Bambuddy-Instanz
   und andere CT221B-Firmwarestände können abweichen. Falls dein CT221B im BLE-Modus andere Dienst-UUIDs oder ein
@@ -490,4 +543,9 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 
 ## Lizenz
 
-MIT – siehe [LICENSE](LICENSE).
+**GNU Affero General Public License v3.0 (AGPL-3.0)** – siehe [LICENSE](LICENSE).
+
+Das Projekt steht unter der AGPL-3.0 (GNU Affero General Public License, Version 3). Wer eine modifizierte Version
+über ein Netzwerk zugänglich macht, muss den Nutzern dieser Version den Quellcode der laufenden Fassung ebenfalls
+zur Verfügung stellen (Abschnitt 13 der AGPL). Der Quellcode dieses Projekts liegt unter
+<https://github.com/VID-PRO/CtLabel-BT2Wifi>; die Weboberfläche verlinkt im Footer ebenfalls auf das Repository.

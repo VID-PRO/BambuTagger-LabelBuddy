@@ -48,6 +48,15 @@ struct RuntimeState {
   bool reconnectRequested = false;
   bool forgetRequested = false;
   bool rebootRequested = false;
+
+  // GitHub firmware update (OTA)
+  bool otaBusy = false;
+  uint8_t otaPercent = 0;
+  bool otaChecked = false;
+  bool otaUpdateAvailable = false;
+  char otaStatus[160] = {0};
+  char otaLatestVersion[32] = {0};
+  char otaReleaseUrl[192] = {0};
 };
 
 void stateInit();

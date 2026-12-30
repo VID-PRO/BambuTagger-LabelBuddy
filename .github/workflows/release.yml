@@ -10,7 +10,8 @@ name: Release Firmware
 #   2. This workflow runs host unit tests, builds the Atom Lite firmware, stamps
 #      the version from the tag and uploads:
 #        - CtLabel-BT2Wifi.bin  (factory image: bootloader + partitions + boot_app0 + app, flash at 0x0)
-#        - firmware.bin         (app-only image for updates, flash at 0x10000)
+#        - firmware.bin         (app-only image for updates, flash at 0x10000, used by GitHub OTA)
+#        - firmware.json        (OTA manifest: version, size, SHA-256 of firmware.bin)
 #        - SHA256SUMS.txt
 
 on:
@@ -87,8 +88,10 @@ jobs:
             0x10000 "$BUILD/firmware.bin"
 
           cp "$BUILD/firmware.bin" dist/firmware.bin
-          (cd dist && sha256sum CtLabel-BT2Wifi.bin firmware.bin > SHA256SUMS.txt)
+          python scripts/make_manifest.py
+          (cd dist && sha256sum CtLabel-BT2Wifi.bin firmware.bin firmware.json > SHA256SUMS.txt)
           ls -lh dist
+          cat dist/firmware.json
           cat dist/SHA256SUMS.txt
 
       - name: Upload workflow artifact
@@ -98,6 +101,7 @@ jobs:
           path: |
             dist/CtLabel-BT2Wifi.bin
             dist/firmware.bin
+            dist/firmware.json
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -110,6 +114,7 @@ jobs:
           gh release upload "${{ github.event.release.tag_name }}" \
             dist/CtLabel-BT2Wifi.bin \
             dist/firmware.bin \
+            dist/firmware.json \
             dist/SHA256SUMS.txt --clobber
 
       - name: Set release title to version

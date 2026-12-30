@@ -45,6 +45,18 @@ void PrintServer::taskEntry(void* arg) {
 
 void PrintServer::taskLoop() {
   for (;;) {
+    // Pause printing and release the BLE link while a GitHub OTA update is
+    // being checked or downloaded: the TLS stack needs the heap and the flash
+    // must not be written while the printer is streaming.
+    if (stateSnapshot().otaBusy) {
+      if (g_ble.isConnected()) {
+        logPrintf("OTA laeuft - BLE-Verbindung wird voruebergehend getrennt");
+        g_ble.disconnect();
+      }
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
+    }
+
     handleIdleRequests();
 
     WiFiClient c = server_.accept();
