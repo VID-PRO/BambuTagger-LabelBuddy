@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
 #include <Update.h>
+#include <esp_ota_ops.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <ctype.h>
@@ -383,12 +384,35 @@ bool runUpdate(char* err, size_t errLen) {
   if (!ok) return false;
 
   setProgress(99, "Pruefsumme OK - Update wird installiert...");
+  const esp_partition_t* nextPart = esp_ota_get_next_update_partition(nullptr);
   if (!Update.end(true) || Update.hasError()) {
-    char msg[128];
-    snprintf(msg, sizeof(msg), "Update abschliessen fehlgeschlagen: %s", Update.errorString());
+    char updErr[96];
+    snprintf(updErr, sizeof(updErr), "%s", Update.errorString());
+    logPrintf("OTA: Update.end Fehler: %s", updErr);
     Update.abort();
-    setError(err, errLen, msg);
-    return false;
+    // In rare cases esp_ota_set_boot_partition() inside Update.end() reports a
+    // transient activation error although the image was written and verified.
+    // Retry the activation directly before giving up.
+    bool activated = false;
+    if (nextPart) {
+      for (int attempt = 1; attempt <= 3 && !activated; ++attempt) {
+        const esp_err_t setErr = esp_ota_set_boot_partition(nextPart);
+        if (setErr == ESP_OK) {
+          activated = true;
+          logPrintf("OTA: Aktivierung im Versuch %d erfolgreich", attempt);
+          break;
+        }
+        logPrintf("OTA: Aktivierung Versuch %d fehlgeschlagen: %s (%d)", attempt,
+                  esp_err_to_name(setErr), static_cast<int>(setErr));
+        if (attempt < 3) vTaskDelay(pdMS_TO_TICKS(400));
+      }
+    }
+    if (!activated) {
+      char msg[160];
+      snprintf(msg, sizeof(msg), "Update abschliessen fehlgeschlagen: %s", updErr);
+      setError(err, errLen, msg);
+      return false;
+    }
   }
 
   logPrintf("OTA erfolgreich: v%s installiert (%u Byte), Neustart...", s_latestVersion, static_cast<unsigned>(s_firmwareSize));
@@ -401,7 +425,7 @@ bool runUpdate(char* err, size_t errLen) {
   copyText(st.otaStatus, sizeof(st.otaStatus), finalStatus);
   stateUnlock();
 
-  vTaskDelay(pdMS_TO_TICKS(1200));
+  vTaskDelay(pdMS_TO_TICKS(1500));
   Serial.flush();
   ESP.restart();
   return true;
