@@ -8,6 +8,9 @@ static const char kIndexHtml[] PROGMEM = R"CTHTML(<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CtLabel-BT2Wifi · QL-600 → CT221B</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="alternate icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <style>
 :root{
   --bg:#0b0f14; --panel:#121821; --panel2:#0e141c; --line:#243041; --line2:#1a2433;
@@ -27,12 +30,9 @@ a{color:var(--accent2);text-decoration:none}
 a:hover{text-decoration:underline}
 .wrap{max-width:1240px;margin:0 auto;padding:24px 18px 40px}
 header.top{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
-.brand{display:flex;gap:13px;align-items:center;min-width:260px}
-.logo{
-  width:44px;height:44px;border-radius:13px;flex:0 0 auto;display:grid;place-items:center;
-  background:linear-gradient(145deg,#00c64d,#008f3a);box-shadow:0 8px 24px rgba(0,198,77,.28);
-  font-weight:800;font-size:13px;letter-spacing:.4px;color:#04140a;
-}
+.brand{display:flex;gap:14px;align-items:center;min-width:260px;flex-wrap:wrap}
+.brand-logo{display:block;height:38px;width:auto;max-width:100%;flex:0 0 auto}
+.brand-sep{width:1px;height:36px;background:var(--line);flex:0 0 auto}
 h1{font-size:21px;line-height:1.15;margin:0;letter-spacing:-.2px}
 .brand p{margin:3px 0 0;color:var(--muted);font-size:12.5px}
 .pills{display:flex;gap:8px;flex-wrap:wrap}
@@ -125,6 +125,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#8
 }
 .savebar .msg{font-size:12.5px;color:var(--muted);flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .savebar .msg.err{color:#ffb3b3}.savebar .msg.ok{color:#a7f3c4}
+.savecard{padding:14px 18px}
+.savecard .savebar{margin:0;padding:0;border:0}
 pre#log{
   margin:0;background:#080c11;border:1px solid var(--line2);border-radius:11px;padding:11px 12px;
   font-family:var(--mono);font-size:11.5px;line-height:1.55;color:#bfd0e2;height:230px;overflow:auto;white-space:pre-wrap;
@@ -144,7 +146,8 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <div class="logo">QL<br>→</div>
+      <a href="/" title="BambuTagger"><img class="brand-logo" src="/assets/logo.png" alt="BambuTagger" width="313" height="64"></a>
+      <div class="brand-sep"></div>
       <div>
         <h1>CtLabel-BT2Wifi</h1>
         <p>Brother QL-600 (Netzwerk) → Clabel CT221B (Bluetooth) · M5Stack Atom Lite</p>
@@ -220,10 +223,9 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
 
     <!-- ================= EINSTELLUNGEN ================= -->
     <section class="col">
-      <form id="cfgForm" class="card" autocomplete="off" onsubmit="return false">
-        <h2><span class="dot"></span>Einrichtung <span class="right" id="statHost"></span></h2>
-
-        <div class="section-label">WLAN</div>
+      <form id="cfgForm" class="col" autocomplete="off" onsubmit="return false">
+        <div class="card">
+        <h2><span class="dot"></span>WLAN <span class="right" id="statHost"></span></h2>
         <div class="field">
           <label for="wifiSsid">WLAN-Name (SSID)</label>
           <div class="inline">
@@ -244,8 +246,10 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
           </div>
         </div>
         <label class="check"><input type="checkbox" id="openNet"><span>Offenes WLAN (kein Passwort)<small>Leer lassen, um das gespeicherte Passwort zu behalten.</small></span></label>
+        </div>
 
-        <div class="section-label">Brother QL-600 (virtuell)</div>
+        <div class="card">
+        <h2><span class="dot"></span>Brother QL-600 (virtuell) <span class="right">Port 9100</span></h2>
         <div class="field">
           <label for="qlTape">Virtuelles Band / Medium</label>
           <select id="qlTape">
@@ -261,8 +265,10 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
           <p class="hint">Dieses Band meldet der Proxy als QL-600 an BambuTagger/Bambuddy. Die QL-Daten werden anschließend
             seitenverhältnistreu auf das CT221B-Etikett eingepasst (max. 48 mm Druckbreite, kein Hochskalieren).</p>
         </div>
+        </div>
 
-        <div class="section-label">CT221B-Etikett</div>
+        <div class="card">
+        <h2><span class="dot"></span>CT221B-Etikett <span class="right">Zielmedium</span></h2>
         <div class="row c3">
           <div class="field">
             <label for="rollWidthMm">Rollenbreite (mm)</label>
@@ -301,9 +307,23 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
         </div>
         <p class="hint">Standard für 50 × 30 mm Gap-Etiketten: Rollenbreite <b>50</b>, Druckbreite <b>48</b>, Höhe <b>30</b>,
           Lücke <b>2</b>. Die Druckbreite entspricht der Bitmap-Breite in Bytes (1 Byte = 8 Punkte = 1 mm).</p>
+        <div class="field" style="margin-top:12px">
+          <label for="orientation">Ausrichtung (QL-Raster → Etikett)</label>
+          <select id="orientation">
+            <option value="0">Automatisch (BambuTagger/Bambuddy)</option>
+            <option value="1">0° – unverändert wie QL-Raster</option>
+            <option value="2">90° rechts (im Uhrzeigersinn)</option>
+            <option value="3">90° links (gegen Uhrzeigersinn)</option>
+          </select>
+          <p class="hint">BambuTagger/Bambuddy dreht Etiketten, die längs zum Band laufen, um 90° nach links.
+            „Automatisch“ dreht solche Seiten zurück. Wird ein Etikett trotzdem 90° nach links gedreht gedruckt,
+            hier <b>90° rechts</b> wählen; für unveränderte QL-Rasterdaten <b>0°</b>.</p>
+        </div>
         <label class="check"><input type="checkbox" id="sendMediaSetup"><span>Medien-Setup (<code class="inline">SIZE / GAP</code>) mitsenden<small>Wie in der Clabel-App. Bei Vorschub- oder Stauproblemen ausschalten: dann nutzt der CT221B seine zuletzt kalibrierte Etikettenlänge (Doppelklick auf die Powertaste kalibriert neu).</small></span></label>
+        </div>
 
-        <div class="section-label">Bluetooth</div>
+        <div class="card">
+        <h2><span class="dot"></span>Bluetooth <span class="right">CT221B</span></h2>
         <div class="row c2">
           <div class="field">
             <label for="btName">Geräte-Namensfilter</label>
@@ -316,11 +336,14 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
         </div>
         <p class="hint">Der Atom Lite sucht selbstständig nach einem Gerät, dessen Name <code>CT221B</code> enthält (oder das den
           Clabel-BLE-Service ausstrahlt). Die gefundene Adresse wird automatisch gespeichert; mit „BLE-Adresse vergessen“ wird neu gescannt.</p>
+        </div>
 
-        <div class="savebar">
-          <button type="button" id="btnSave" class="primary">Speichern &amp; neu starten</button>
-          <button type="button" id="btnReboot" class="small ghost">Nur neu starten</button>
-          <span class="msg" id="saveMsg"></span>
+        <div class="card savecard">
+          <div class="savebar">
+            <button type="button" id="btnSave" class="primary">Speichern &amp; neu starten</button>
+            <button type="button" id="btnReboot" class="small ghost">Nur neu starten</button>
+            <span class="msg" id="saveMsg"></span>
+          </div>
         </div>
       </form>
     </section>
@@ -396,6 +419,7 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
     $('mediaMode').value = String(c.mediaMode);
     $('density').value = c.density;
     $('speed').value = c.speed;
+    $('orientation').value = String(c.orientation === undefined ? 0 : c.orientation);
     $('sendMediaSetup').checked = !!c.sendMediaSetup;
     $('btName').value = c.btName || '';
     $('btAddr').value = c.btAddr || '';
@@ -509,6 +533,7 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
       mediaMode: Number($('mediaMode').value),
       density: Number($('density').value),
       speed: Number($('speed').value),
+      orientation: Number($('orientation').value),
       sendMediaSetup: $('sendMediaSetup').checked,
       btName: $('btName').value.trim(),
       btAddr: $('btAddr').value.trim()

@@ -34,6 +34,13 @@ const TapeSpec* findTapeSpec(const char* id);
 // --------------------------------------------------------------------------
 // CT221B target media / print settings.
 // --------------------------------------------------------------------------
+enum Orientation : uint8_t {
+  ORIENT_AUTO = 0,  // Undo BambuTagger/Bambuddy's 90 deg CCW turn for labels reading along the tape
+  ORIENT_0 = 1,     // Use the QL raster as-is (like a real QL printer)
+  ORIENT_CW = 2,    // Rotate 90 degrees clockwise
+  ORIENT_CCW = 3,   // Rotate 90 degrees counter-clockwise
+};
+
 struct TargetConfig {
   uint8_t rollWidthMm = 50;      // Physical label roll width (TSPL SIZE width)
   uint8_t printWidthMm = 48;     // Printable width in mm; also bytes per BITMAP row (1 byte = 8 dots)
@@ -43,6 +50,7 @@ struct TargetConfig {
   uint8_t density = 8;           // TSPL DENSITY (0..15)
   uint8_t speed = 3;             // TSPL SPEED (1..12)
   bool sendMediaSetup = true;    // Send SIZE/GAP/... before each label (like the Clabel app)
+  uint8_t orientation = ORIENT_AUTO;  // See Orientation enum
 
   uint16_t outWidthDots() const { return static_cast<uint16_t>(printWidthMm) * 8u; }
   uint16_t outHeightRows() const { return labelHeightMm * 8u; }
@@ -118,15 +126,18 @@ class QLPageConverter {
   };
 
   void processLine(const uint8_t raw[90]);
-  void finalizeCurrentRow();
+  void finalizeCurrentSlot();
 
   TargetConfig target_;
   const TapeSpec* tape_ = nullptr;
   bool active_ = false;
+  bool rotated90_ = false;   // 90-degree rotation active (CW or CCW)
+  bool reverseX_ = false;    // For CCW: display rows map to reversed source columns
+  uint8_t effectiveOrientation_ = ORIENT_0;
 
   uint16_t outW_ = 0;
   uint16_t outH_ = 0;
-  uint16_t contentW_ = 0;
+  uint16_t contentW_ = 0;    // Content size in display orientation (CT221B dots)
   uint16_t contentH_ = 0;
   uint16_t offsetX_ = 0;
   uint16_t offsetY_ = 0;
@@ -135,12 +146,17 @@ class QLPageConverter {
   double dySpan_ = 1.0;
   float scale_ = 0.0f;
 
+  // Streaming dimension: for 0 deg the slots are display rows, for 90 deg the
+  // slots are display columns. Every incoming QL line advances one slot.
+  uint16_t streamSlots_ = 0;  // contentH_ (0 deg) or contentW_ (90 deg)
+  uint16_t spanDots_ = 0;     // contentW_ (0 deg) or contentH_ (90 deg)
+
   std::vector<XSpan> xSpans_;
   std::vector<float> hx_;
   std::vector<float> accum_;
   std::vector<float> carry_;
 
-  uint32_t currentOutRow_ = 0;
+  uint32_t currentSlot_ = 0;
   double currentStart_ = 0.0;
   double currentEnd_ = 0.0;
   std::vector<uint8_t> bitmap_;

@@ -14,8 +14,8 @@ QL-600 mit dem in der Weboberfläche gewählten Band.
 > Kein offizielles Produkt von Brother, Clabel, M5Stack oder Bambu Lab. Nur in einem vertrauenswürdigen LAN betreiben.
 
 **Projektstatus:** Auf einem M5Stack Atom Lite mit einem CT221B-R2RF verifiziert (BLE-Verbindung mit MTU 240 / 237 Byte
-Nutzlast, eingebautes Testetikett und ein QL-600-Testauftrag mit 50-mm-Band und 354 Rasterzeilen). Die Host-Unit-Tests
-des Protokollkerns laufen mit 284 Prüfungen fehlerfrei.
+Nutzlast, eingebautes Testetikett sowie QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band aus BambuTagger/Bambuddy).
+Die Host-Unit-Tests des Protokollkerns laufen mit 364 Prüfungen fehlerfrei.
 
 ---
 
@@ -30,7 +30,8 @@ des Protokollkerns laufen mit 284 Prüfungen fehlerfrei.
 | **Streaming** | Nur das Ziel-Bitmap liegt im RAM (Standard 48 × 240 Byte = 11,5 kB), keine QL-Seitenpuffer – funktioniert ohne PSRAM auf dem Atom Lite |
 | **Bluetooth** | BLE-Central (NimBLE), Microchip-Transparent-UART-Service des CT221B, MTU-Verhandlung, Write ohne Response, automatischer Reconnect |
 | **Mehrseitige Aufträge** | Jede Seite wird einzeln gedruckt und mit einem „Printing completed“-Status bestätigt |
-| **Weboberfläche** | WLAN-Einrichtung inkl. Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, BLE neu verbinden/vergessen |
+| **Weboberfläche** | BambuTagger-Logo und Favicon, Einrichtung in getrennten Karten (WLAN, QL-Band, CT221B-Etikett, Bluetooth), Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, BLE neu verbinden/vergessen |
+| **Ausrichtung** | Automatische Korrektur des 90°-Links-Drehs von BambuTagger/Bambuddy sowie manuell 0°, 90° rechts, 90° links |
 | **Netzwerk** | mDNS (`ctlabel-bt2wifi.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
 | **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
 
@@ -40,14 +41,14 @@ des Protokollkerns laufen mit 284 Prüfungen fehlerfrei.
 
 ```text
  BambuTagger / Bambuddy / brother_ql
-            │  TCP :9100 (Brother-QL-Rasterprotokoll, 90 Byte/Zeile, 720 Pins, 300 dpi)
-            ▼
+      │  TCP :9100 (Brother-QL-Rasterprotokoll, 90 Byte/Zeile, 720 Pins, 300 dpi)
+      ▼
  ┌──────────────────────── M5Stack Atom Lite (ESP32) ────────────────────────┐
- │  PrintServer-Task (Core 0)                                                 │
- │    QLStreamParser ──► QLPageConverter ──► TSPL-Bitmap (max. 48 × 250 mm)   │
- │         │                    ▲                                              │
- │         │ Status (32 B)      │ BLE (NimBLE Central)                        │
- └─────────┼────────────────────┼──────────────────────────────────────────────┘
+ │  PrintServer-Task (Core 0)                                                │
+ │    QLStreamParser ──► QLPageConverter ──► TSPL-Bitmap (max. 48 × 250 mm)  │
+ │         │                    ▲                                            │
+ │         │ Status (32 B)      │ BLE (NimBLE Central)                       │
+ └─────────┼────────────────────┼────────────────────────────────────────────┘
            ▼                    ▼
    TCP-Client (BambuTagger)   Clabel CT221B
                               Service 49535343-fe7d-4ae5-8fa9-9fafd205e455
@@ -72,6 +73,26 @@ dafür nur **11,5 kB**.
 * Beispiel 50 mm Endlosband, 30 mm Etikettenlänge in BambuTagger → 375 × 240 Punkte auf 384 × 240, 4 Punkte Rand links/rechts.
 * Beispiel 62 × 29 mm (DK-11209) auf 48 × 30 mm → 384 × 150 Punkte, 0 Punkte seitlich, 45 Punkte oben/unten.
 * 62-mm-Designs werden also auf die 48-mm-Druckbreite des CT221B verkleinert; der CT221B druckt nie breiter als 48 mm.
+
+### Ausrichtung (90°-Drehung)
+
+BambuTagger/Bambuddy zeichnet Rollenetiketten immer im Querformat. Ist die Etikettenlänge mindestens so groß wie die
+druckbare Bandbreite (z. B. 40 mm Länge auf 38-mm-Band, 50 mm auf 50-mm-Band oder DK-11201 mit 90 mm), wird das Bild
+vor dem Senden um 90° nach links (gegen den Uhrzeigersinn) gedreht. Auf einem echten QL liest man das Etikett dann
+quer zur Ausgabe; auf einem festen CT221B-Etikett (z. B. 40 × 30 mm) erscheint es dadurch um 90° nach links gedreht.
+
+Die Einstellung **Ausrichtung** in der Weboberfläche steuert die Korrektur:
+
+| Wert | Verhalten |
+| --- | --- |
+| **Automatisch (BambuTagger/Bambuddy)** | Dreht die Seite um 90° im Uhrzeigersinn zurück, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist (BambuTagger-Regel). Für 50 mm Band mit 30 mm Etikettenlänge (354 < 554) bleibt sie unverändert. |
+| **0° – unverändert** | QL-Raster wie ein echter QL-Drucker ausgeben (keine Drehung). |
+| **90° rechts** | Immer 90° im Uhrzeigersinn drehen. Richtige Wahl, wenn ein BambuTagger-/Bambuddy-Etikett trotz Automatik 90° nach links gedreht herauskommt. |
+| **90° links** | Immer 90° gegen den Uhrzeigersinn drehen (z. B. für bereits gedrehte Vorlagen). |
+
+Nach einer Drehung werden Breite und Höhe des Motivs getauscht, bevor es seitenverhältnistreu in das CT221B-Etikett
+eingepasst wird. Ein 38-mm-Auftrag mit 400 Rasterzeilen auf einem 40 × 30 mm Etikett ergibt mit **90° rechts**
+z. B. 232 × 240 Punkte (ca. 29 × 30 mm), zentriert.
 
 ---
 
@@ -187,7 +208,10 @@ Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 �
 
 ## Weboberfläche
 
-Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar und funktioniert ohne externe Ressourcen.
+Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar und funktioniert ohne externe Ressourcen. Logo und Favicon
+sind direkt in die Firmware eingebettet (`Logo/klein.png`, `Logo/favicon.svg`, `Logo/favicon.ico`, `Logo/bambutagger.png`);
+die Einrichtung ist in separate Karten für **WLAN**, **Brother QL-600 (virtuell)**, **CT221B-Etikett** und **Bluetooth**
+gegliedert.
 
 * **Drucker & Verbindung:** BLE-Status, Gerätename, Adresse, RSSI, MTU, Akkustand (falls der CT221B ihn meldet),
   Etikettenstatus, Buttons **Verbindung neu aufbauen** / **BLE-Adresse vergessen**.
@@ -213,6 +237,7 @@ Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar und funktioniert ohn
 | Medienart | Gap | Gap-Etiketten, Schwarzmarken oder Endlos |
 | Dichte | `8` | TSPL-`DENSITY` 0–15. Bei zu dunklem Druck oder Hitzestau niedriger (z. B. 0–4) |
 | Tempo | `3` | TSPL-`SPEED` 1–12 |
+| Ausrichtung | Automatisch | `Automatisch` (BambuTagger-Regel), `0°` (QL-Raster unverändert), `90° rechts`, `90° links` |
 | Medien-Setup mitsenden | an | Sendet `SIZE`, `GAP`/`BLINE`, `DIRECTION`, `REFERENCE`, `OFFSET` (wie die Clabel-App). Bei Vorschub-/Stauproblemen ausschalten |
 | Geräte-Namensfilter | `CT221B` | Teilstring, der im BLE-Gerätenamen vorkommen muss |
 | BLE-Adresse | automatisch | Wird nach dem ersten Verbinden gespeichert. Leer = bei jedem Start neu scannen |
@@ -308,7 +333,7 @@ g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cp
 cl /nologo /std:c++17 /EHsc /W3 /I src test\test_core.cpp src\ql_protocol.cpp /Fe:test_core.exe && test_core.exe
 ```
 
-Erwartete Ausgabe: `284 checks, 0 failures` (Stand dieses Projekts).
+Erwartete Ausgabe: `364 checks, 0 failures` (Stand dieses Projekts).
 
 ### Firmware bauen
 
@@ -327,16 +352,20 @@ src/
   config.h/.cpp             Konfiguration (NVS/Preferences), Validierung
   network.h/.cpp            WLAN-STA, Fallback-AP, Captive-Portal-DNS, mDNS
   web_ui.h/.cpp             HTTP-API und Webserver
-  web_page.h                eingebettete Weboberfläche (HTML/CSS/JS, deutsch)
+  web_page.h                eingebettete Weboberfläche (HTML/CSS/JS, deutsch; Karten-Layout)
+  web_assets.h/.cpp         eingebettetes BambuTagger-Logo und Favicons (PROGMEM, generiert)
   ble_printer.h/.cpp        NimBLE-Central, Scan/Connect, BLE-Writes, Benachrichtigungen
   print_server.h/.cpp       TCP-Port 9100, QL-Handler, Status, Testdruck
   ql_protocol.h/.cpp        QL-Rasterparser, Bandtabelle, Konverter, TSPL-Builder (Arduino-frei)
   test_pattern.h/.cpp       Testetikett (Bitmap)
   app_state.h/.cpp          gemeinsamer Status, Log-Ringpuffer
-test/test_core.cpp          Host-Unit-Tests
+test/test_core.cpp          Host-Unit-Tests (inkl. Ausrichtung/Skalierung)
 tools/send_test_job.py      QL-600-Testauftrag per TCP senden
+tools/embed_assets.py       Logo/Favicons aus Logo/ in src/web_assets.* einbetten
 docs/PROTOCOL.md            ausführlichere Protokollnotizen
 ```
+
+Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/embed_assets.py` ausführen; danach neu bauen.
 
 ---
 
@@ -352,6 +381,7 @@ docs/PROTOCOL.md            ausführlichere Protokollnotizen
 | Etikett wird schief/versetzt/zu lang gedruckt | `SIZE`/`GAP` passt nicht zur eingelegten Rolle → **Medien-Setup mitsenden** ausschalten, CT221B mit Doppelklick auf Power neu kalibrieren. Rollenbreite/Druckbreite/Höhe/Lücke prüfen. |
 | Vorschub stoppt mitten im Etikett / Stau | Dichte zu hoch (Hitzeschutz) → Dichte auf 0–4 senken. `SIZE/GAP`-Setup deaktivieren. |
 | Druck ist blass | Dichte erhöhen (z. B. 10–12), aber nicht über 15; frisches Thermopapier verwenden. |
+| Etikett ist 90° nach links gedreht | BambuTagger/Bambuddy hat das Querformat-Etikett vor dem Senden um 90° nach links gedreht. In der Weboberfläche unter **CT221B-Etikett → Ausrichtung** `90° rechts (im Uhrzeigersinn)` wählen (oder `Automatisch`, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist). Danach neu drucken. |
 | Druck ist gespiegelt oder auf dem Kopf | Sollte nicht vorkommen; Testetikett prüfen. Wenn das Testetikett korrekt ist, liegt es an der QL-Ausrichtung der Software. Bitte Protokoll/Issue mit Angabe von Band und Zielgröße melden. |
 | `CT221B nicht gefunden` | CT221B muss eingeschaltet und **nicht** mit einem anderen Gerät (z. B. Handy-App) verbunden sein. Nur ein BLE-Central gleichzeitig. Filter auf `CT221B` stellen, Adresse vergessen und neu suchen. |
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |

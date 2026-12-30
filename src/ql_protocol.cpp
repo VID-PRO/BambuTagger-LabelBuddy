@@ -156,12 +156,32 @@ bool QLPageConverter::beginPage(const TapeSpec& tape, uint32_t rasterLines, bool
   declaredRows_ = rasterLines;
   receivedRows_ = 0;
 
+  // Orientation. "Auto" mirrors BambuTagger/Bambuddy's RollLayout rule: a
+  // label at least as long as the printable tape width is drawn landscape and
+  // sent rotated 90 degrees counter-clockwise, so it has to be turned back
+  // clockwise to sit upright on a normal CT221B die-cut label.
+  uint8_t orient = target_.orientation;
+  if (orient > ORIENT_CCW) orient = ORIENT_AUTO;
+  if (orient == ORIENT_AUTO) {
+    orient = (rasterLines >= tape.printableDots) ? ORIENT_CW : ORIENT_0;
+  }
+  effectiveOrientation_ = orient;
+  rotated90_ = (orient == ORIENT_CW || orient == ORIENT_CCW);
+  reverseX_ = (orient == ORIENT_CCW);
+
   // Physical size of the QL image in CT221B dots (8 dots/mm = 203.2 dpi).
   const double ctDpmm = 8.0;
   const double qlDpmm = 300.0 / 25.4;
   const double yDpmm = (highRes ? 600.0 : 300.0) / 25.4;
-  const double fitW = tape.printableDots * ctDpmm / qlDpmm;
-  const double fitH = rasterLines * ctDpmm / yDpmm;
+  double fitW, fitH;
+  if (!rotated90_) {
+    fitW = tape.printableDots * ctDpmm / qlDpmm;
+    fitH = rasterLines * ctDpmm / yDpmm;
+  } else {
+    // A quarter turn swaps the physical width and height of the image.
+    fitW = rasterLines * ctDpmm / yDpmm;
+    fitH = tape.printableDots * ctDpmm / qlDpmm;
+  }
 
   // Never upscale: small tapes keep their physical size. Large jobs are shrunk
   // uniformly until they fit the printable CT221B label area.
@@ -177,24 +197,30 @@ bool QLPageConverter::beginPage(const TapeSpec& tape, uint32_t rasterLines, bool
   offsetX_ = static_cast<uint16_t>((outW_ - contentW_) / 2);
   offsetY_ = static_cast<uint16_t>((outH_ - contentH_) / 2);
   scale_ = static_cast<float>(s);
-  dySpan_ = static_cast<double>(declaredRows_) / static_cast<double>(contentH_);
+
+  // Without rotation the incoming QL lines fill display rows; with a quarter
+  // turn they fill display columns. In both cases the second axis is covered
+  // by the xSpans_ x area filtering table.
+  streamSlots_ = rotated90_ ? contentW_ : contentH_;
+  spanDots_ = rotated90_ ? contentH_ : contentW_;
+  dySpan_ = static_cast<double>(declaredRows_) / static_cast<double>(streamSlots_);
 
   try {
     bitmap_.assign(static_cast<size_t>(target_.printWidthMm) * outH_, 0xFF);
-    xSpans_.resize(contentW_);
-    hx_.assign(contentW_, 0.0f);
-    accum_.assign(contentW_, 0.0f);
-    carry_.assign(contentW_, 0.0f);
+    xSpans_.resize(spanDots_);
+    hx_.assign(spanDots_, 0.0f);
+    accum_.assign(spanDots_, 0.0f);
+    carry_.assign(spanDots_, 0.0f);
   } catch (...) {
     return fail("Zu wenig RAM fuer das Druckbild");
   }
 
-  for (uint16_t j = 0; j < contentW_; ++j) {
-    xSpans_[j].a = static_cast<float>(j * tape.printableDots) / static_cast<float>(contentW_);
-    xSpans_[j].b = static_cast<float>((j + 1) * tape.printableDots) / static_cast<float>(contentW_);
+  for (uint16_t j = 0; j < spanDots_; ++j) {
+    xSpans_[j].a = static_cast<float>(j * tape.printableDots) / static_cast<float>(spanDots_);
+    xSpans_[j].b = static_cast<float>((j + 1) * tape.printableDots) / static_cast<float>(spanDots_);
   }
 
-  currentOutRow_ = 0;
+  currentSlot_ = 0;
   currentStart_ = 0.0;
   currentEnd_ = dySpan_;
   active_ = true;
@@ -224,8 +250,9 @@ void QLPageConverter::processLine(const uint8_t raw[90]) {
     if (bit) upright[x >> 3] |= static_cast<uint8_t>(0x80u >> (x & 7));
   }
 
-  // Horizontal area coverage of every output pixel.
-  for (uint16_t j = 0; j < contentW_; ++j) {
+  // Area coverage along the axis that is derived from the source's x axis:
+  // display columns for 0 deg, display rows for a quarter turn (CCW reversed).
+  for (uint16_t j = 0; j < spanDots_; ++j) {
     const float a = xSpans_[j].a;
     const float b = xSpans_[j].b;
     const int sx0 = static_cast<int>(floorf(a));
@@ -233,26 +260,28 @@ void QLPageConverter::processLine(const uint8_t raw[90]) {
     float sum = 0.0f;
     for (int sx = sx0; sx < sx1; ++sx) {
       if (sx < 0 || sx >= W) continue;
-      if (upright[sx >> 3] & static_cast<uint8_t>(0x80u >> (sx & 7))) {
+      const int px = reverseX_ ? (W - 1 - sx) : sx;
+      if (upright[px >> 3] & static_cast<uint8_t>(0x80u >> (px & 7))) {
         sum += overlap(static_cast<float>(sx), static_cast<float>(sx + 1), a, b);
       }
     }
     hx_[j] = (b > a) ? sum / (b - a) : 0.0f;
   }
 
-  // Vertical area coverage. Consecutive output rows have adjacent, disjoint
-  // source ranges, so one accumulator for the current row and one carry buffer
-  // for the following row are sufficient.
+  // Area coverage along the streaming axis (source rows become display rows at
+  // 0 deg and display columns at a quarter turn). Consecutive slots have
+  // adjacent, disjoint source ranges, so one accumulator for the current slot
+  // and one carry buffer for the following slot are sufficient.
   const double lineStart = static_cast<double>(receivedRows_);
   const double lineEnd = lineStart + 1.0;
   const double wCur = std::max(0.0, std::min(lineEnd, currentEnd_) - std::max(lineStart, currentStart_));
   double wNext = 0.0;
-  if (currentOutRow_ + 1 < contentH_) {
-    const double nextEnd = (static_cast<double>(currentOutRow_) + 2.0) * dySpan_;
+  if (currentSlot_ + 1 < streamSlots_) {
+    const double nextEnd = (static_cast<double>(currentSlot_) + 2.0) * dySpan_;
     wNext = std::max(0.0, std::min(lineEnd, nextEnd) - std::max(lineStart, currentEnd_));
   }
 
-  for (uint16_t j = 0; j < contentW_; ++j) {
+  for (uint16_t j = 0; j < spanDots_; ++j) {
     const float h = hx_[j];
     accum_[j] += h * static_cast<float>(wCur);
     carry_[j] += h * static_cast<float>(wNext);
@@ -260,29 +289,43 @@ void QLPageConverter::processLine(const uint8_t raw[90]) {
   ++receivedRows_;
 
   if (lineEnd + 1e-9 >= currentEnd_) {
-    finalizeCurrentRow();
-    ++currentOutRow_;
-    if (currentOutRow_ < contentH_) {
+    finalizeCurrentSlot();
+    ++currentSlot_;
+    if (currentSlot_ < streamSlots_) {
       currentStart_ = currentEnd_;
-      currentEnd_ = (static_cast<double>(currentOutRow_) + 1.0) * dySpan_;
+      currentEnd_ = (static_cast<double>(currentSlot_) + 1.0) * dySpan_;
       accum_.swap(carry_);
       std::fill(carry_.begin(), carry_.end(), 0.0f);
     }
   }
 }
 
-void QLPageConverter::finalizeCurrentRow() {
-  if (currentOutRow_ >= contentH_) return;
-  const uint16_t dstRow = static_cast<uint16_t>(offsetY_ + currentOutRow_);
-  if (dstRow >= outH_) return;
-  uint8_t* rowPtr = bitmap_.data() + static_cast<size_t>(dstRow) * target_.printWidthMm;
+void QLPageConverter::finalizeCurrentSlot() {
+  if (currentSlot_ >= streamSlots_) return;
   const float inv = static_cast<float>(1.0 / dySpan_);
-  for (uint16_t j = 0; j < contentW_; ++j) {
-    const float coverage = accum_[j] * inv;
-    if (coverage >= kBlackThreshold) {
-      const uint16_t dstX = static_cast<uint16_t>(offsetX_ + j);
-      rowPtr[dstX >> 3] &= static_cast<uint8_t>(~(0x80u >> (dstX & 7)));
+  const uint16_t widthBytes = target_.printWidthMm;
+  for (uint16_t c = 0; c < spanDots_; ++c) {
+    const float coverage = accum_[c] * inv;
+    if (coverage < kBlackThreshold) continue;
+
+    uint16_t dstRow = 0;
+    uint16_t dstCol = 0;
+    if (!rotated90_) {
+      // 0 deg: slot is the display row, c is the display column.
+      dstRow = static_cast<uint16_t>(offsetY_ + currentSlot_);
+      dstCol = static_cast<uint16_t>(offsetX_ + c);
+    } else if (!reverseX_) {
+      // 90 deg clockwise: display column x = contentW-1-slot, row = c.
+      dstRow = static_cast<uint16_t>(offsetY_ + c);
+      dstCol = static_cast<uint16_t>(offsetX_ + (contentW_ - 1 - currentSlot_));
+    } else {
+      // 90 deg counter-clockwise: display column x = slot, row = c.
+      dstRow = static_cast<uint16_t>(offsetY_ + c);
+      dstCol = static_cast<uint16_t>(offsetX_ + currentSlot_);
     }
+    if (dstRow >= outH_ || dstCol >= outW_) continue;
+    bitmap_[static_cast<size_t>(dstRow) * widthBytes + (dstCol >> 3)] &=
+        static_cast<uint8_t>(~(0x80u >> (dstCol & 7)));
   }
 }
 
@@ -306,10 +349,10 @@ ConvertStats QLPageConverter::finishPage() {
     stats.error = "Keine Rasterdaten empfangen";
     return stats;
   }
-  // A truncated page still prints the rows that arrived; the missing lines stay white.
-  if (currentOutRow_ < contentH_ && receivedRows_ > 0) {
-    finalizeCurrentRow();
-    ++currentOutRow_;
+  // A truncated page still prints the slots that arrived; the missing part stays white.
+  if (currentSlot_ < streamSlots_ && receivedRows_ > 0) {
+    finalizeCurrentSlot();
+    ++currentSlot_;
   }
   active_ = false;
   stats.ok = true;

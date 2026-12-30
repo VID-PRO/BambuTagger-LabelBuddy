@@ -447,6 +447,7 @@ void testFullBlackGeometryForTapes() {
     cfg.rollWidthMm = 50;
     cfg.printWidthMm = c.printWidth;
     cfg.labelHeightMm = c.labelHeight;
+    cfg.orientation = ORIENT_0;  // geometry cases below are without rotation
     QLPageConverter conv;
     conv.setTarget(cfg);
     std::string err;
@@ -496,10 +497,121 @@ void testFullBlackGeometryForTapes() {
   }
 }
 
+void testOrientationModes() {
+  struct GeoCase {
+    const char* tape;
+    uint32_t rows;
+    uint8_t printW;
+    uint16_t labelH;
+    uint8_t orientation;
+    uint16_t expW, expH, expX, expY;
+  };
+  const GeoCase cases[] = {
+      // 38 mm roll, 40 mm label (>= 34.97 mm printable width): BambuTagger sends it
+      // rotated 90 deg CCW, Auto turns it back clockwise.
+      {"38", 472, 40, 30, ORIENT_AUTO, 274, 240, 23, 0},
+      // 400 rows are below the 413-dot threshold: Auto leaves the raster unchanged.
+      {"38", 400, 40, 30, ORIENT_AUTO, 248, 240, 36, 0},
+      // Explicit 90 deg clockwise fixes a label that was printed rotated to the left.
+      {"38", 400, 40, 30, ORIENT_CW, 232, 240, 44, 0},
+      // 50 mm roll, 30 mm label (< 46.9 mm): reads across the tape, no rotation.
+      {"50", 354, 48, 30, ORIENT_AUTO, 375, 240, 4, 0},
+      // 29 x 90 mm die-cut reads along the tape: Auto rotates it clockwise.
+      {"29x90", 991, 48, 30, ORIENT_AUTO, 384, 119, 0, 60},
+      // Explicit counter-clockwise turn of a 50 x 30 mm label.
+      {"50", 354, 48, 30, ORIENT_CCW, 153, 240, 115, 0},
+  };
+
+  for (const GeoCase& c : cases) {
+    const TapeSpec* tape = findTapeSpec(c.tape);
+    CHECK(tape != nullptr);
+    if (!tape) continue;
+    TargetConfig cfg;
+    cfg.rollWidthMm = 50;
+    cfg.printWidthMm = c.printW;
+    cfg.labelHeightMm = c.labelH;
+    cfg.orientation = c.orientation;
+    QLPageConverter conv;
+    conv.setTarget(cfg);
+    std::string err;
+    CHECK(conv.beginPage(*tape, c.rows, false, &err));
+    uint8_t region[90] = {0};
+    for (uint16_t x = 0; x < tape->printableDots; ++x) {
+      uint16_t pin = static_cast<uint16_t>(tape->leftMarginPins + tape->printableDots - 1 - x);
+      region[pin >> 3] |= static_cast<uint8_t>(0x80u >> (pin & 7));
+    }
+    for (uint32_t y = 0; y < c.rows; ++y) conv.addLine(region);
+    ConvertStats s = conv.finishPage();
+    CHECK(s.ok);
+    CHECK_EQ_INT(s.contentWidth, c.expW);
+    CHECK_EQ_INT(s.contentHeight, c.expH);
+    CHECK_EQ_INT(s.offsetX, c.expX);
+    CHECK_EQ_INT(s.offsetY, c.expY);
+    const auto& bmp = conv.bitmap();
+    const uint16_t wb = conv.widthBytes();
+    const uint16_t outW = static_cast<uint16_t>(c.printW) * 8;
+    const uint16_t outH = static_cast<uint16_t>(c.labelH) * 8;
+    CHECK(rowAllBlack(bmp, wb, c.expY + c.expH / 2, c.expX, c.expX + c.expW));
+    if (c.expX > 0) CHECK(!isBlack(bmp, wb, c.expX - 1, c.expY + c.expH / 2));
+    if (c.expX + c.expW < outW) CHECK(!isBlack(bmp, wb, c.expX + c.expW, c.expY + c.expH / 2));
+    if (c.expY > 0) CHECK(rowAllWhite(bmp, wb, c.expY - 1, 0, outW));
+    if (c.expY + c.expH < outH) CHECK(rowAllWhite(bmp, wb, c.expY + c.expH, 0, outW));
+  }
+
+  // Direction check with an asymmetric marker in the source top-left corner:
+  // a clockwise turn moves it to the top-right, counter-clockwise to the bottom-left.
+  const TapeSpec* tape = findTapeSpec("12");
+  const PixelFn corner = [](uint16_t x, uint16_t y) { return x < 30 && y < 40; };
+  std::vector<std::vector<uint8_t>> lines;
+  for (uint32_t y = 0; y < 142; ++y) lines.push_back(makeQlLine(*tape, y, corner));
+
+  auto runDirected = [&](uint8_t orientation, QLPageConverter& conv) {
+    TargetConfig cfg;
+    cfg.printWidthMm = 48;
+    cfg.labelHeightMm = 30;
+    cfg.orientation = orientation;
+    conv.setTarget(cfg);
+    std::string err;
+    CHECK(conv.beginPage(*tape, 142, false, &err));
+    for (const auto& l : lines) conv.addLine(l.data());
+    return conv.finishPage();
+  };
+
+  {
+    QLPageConverter conv;
+    ConvertStats s = runDirected(ORIENT_CW, conv);
+    CHECK(s.ok);
+    CHECK_EQ_INT(s.contentWidth, 96);
+    CHECK_EQ_INT(s.contentHeight, 72);
+    CHECK_EQ_INT(s.offsetX, 144);
+    CHECK_EQ_INT(s.offsetY, 84);
+    const auto& bmp = conv.bitmap();
+    CHECK(isBlack(bmp, 48, 144 + 96 - 10, 84 + 10));       // source top-left -> display top-right
+    CHECK(!isBlack(bmp, 48, 144 + 10, 84 + 10));           // display top-left is empty
+    CHECK(!isBlack(bmp, 48, 144 + 10, 84 + 72 - 10));      // display bottom-left is empty
+    CHECK(!isBlack(bmp, 48, 144 + 96 - 10, 84 + 72 - 10)); // display bottom-right is empty
+  }
+  {
+    QLPageConverter conv;
+    ConvertStats s = runDirected(ORIENT_CCW, conv);
+    CHECK(s.ok);
+    CHECK_EQ_INT(s.contentWidth, 96);
+    CHECK_EQ_INT(s.contentHeight, 72);
+    CHECK_EQ_INT(s.offsetX, 144);
+    CHECK_EQ_INT(s.offsetY, 84);
+    const auto& bmp = conv.bitmap();
+    CHECK(isBlack(bmp, 48, 144 + 10, 84 + 72 - 10));       // source top-left -> display bottom-left
+    CHECK(!isBlack(bmp, 48, 144 + 10, 84 + 10));
+    CHECK(!isBlack(bmp, 48, 144 + 96 - 10, 84 + 10));
+    CHECK(!isBlack(bmp, 48, 144 + 96 - 10, 84 + 72 - 10));
+  }
+}
+
 void testHighResAndTruncatedPages() {
   const TapeSpec* tape = findTapeSpec("50");
   TargetConfig cfg;
   cfg.printWidthMm = 48; cfg.labelHeightMm = 30;
+  cfg.orientation = ORIENT_0;
   QLPageConverter conv;
   conv.setTarget(cfg);
   std::string err;
@@ -601,6 +713,7 @@ int main() {
   testStreamParserAndCompressedJob();
   testTwoPagesUncompressedIntermediate();
   testFullBlackGeometryForTapes();
+  testOrientationModes();
   testHighResAndTruncatedPages();
   testTsplHeaders();
   testParserIgnoresNoiseAndReset();

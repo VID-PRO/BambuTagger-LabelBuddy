@@ -111,9 +111,25 @@ BITMAP 0,0,<Breite in Byte>,<Höhe in Zeilen>,1,<Daten>
 
 1. QL-Zeile (90 Byte) nehmen, Bereich `[left_margin_pins, left_margin_pins + printable_dots)` ausschneiden,
    Spaltenreihenfolge umkehren → aufrechtes Quellbild (Breite `printable_dots`, Höhe `rasterLines`).
-2. Physische Zielgröße in CT221B-Punkten (8 Punkte/mm):
-   * Breite: `printable_dots × 8 / (300 / 25,4)`
-   * Höhe: `rasterLines × 8 / (dpiY / 25,4)` mit `dpiY = 300` oder `600` bei Hochauflösung
-3. `scale = min(1, outWidth / Breite, outHeight / Höhe)` → nie vergrößern.
-4. Inhalt zentrieren, Flächenmittelung (Schwellwert 0,38) in beiden Richtungen.
-5. Zielbitmap mit `0xFF` initialisieren, schwarze Punkte auf `0` löschen.
+2. Optional drehen (`orientation`):
+   * `0` Automatisch: 90° im Uhrzeigersinn, wenn `rasterLines >= printable_dots` (BambuTagger/Bambuddy-Regel für
+     Etiketten, die längs zum Band laufen und deshalb um 90° nach links gedreht gesendet werden).
+   * `1` 0° (QL-Raster unverändert), `2` 90° im Uhrzeigersinn, `3` 90° gegen den Uhrzeigersinn.
+   * Bei 90° werden physische Breite und Höhe getauscht.
+3. Physische Zielgröße in CT221B-Punkten (8 Punkte/mm):
+   * ohne Drehung: Breite `printable_dots × 8 / (300 / 25,4)`, Höhe `rasterLines × 8 / (dpiY / 25,4)`
+   * mit Drehung: Breite `rasterLines × 8 / (dpiY / 25,4)`, Höhe `printable_dots × 8 / (300 / 25,4)`
+   * `dpiY = 300` oder `600` bei Hochauflösung
+4. `scale = min(1, outWidth / Breite, outHeight / Höhe)` → nie vergrößern.
+5. Inhalt zentrieren, Flächenmittelung (Schwellwert 0,38) in beiden Richtungen.
+6. Zielbitmap mit `0xFF` initialisieren, schwarze Punkte auf `0` löschen.
+
+### Streaming bei 90°-Drehung
+
+Ohne Drehung entsprechen die eintreffenden QL-Zeilen den Zielzeilen; bei 90° entsprechen sie den Zielspalten.
+Der Konverter verwendet daher dieselbe Strom-/Carry-Akkumulierung, nur mit vertauschten Achsen:
+
+* 90° im Uhrzeigersinn: Quellzeile 0 landet in der rechtesten Zielspalte, Quellspalte `x` in Zielzeile `x`.
+* 90° gegen den Uhrzeigersinn: Quellzeile 0 landet in der linkesten Zielspalte, Quellspalte `x` in Zielzeile `W-1-x`.
+
+Damit bleibt der Speicherbedarf unabhängig von der QL-Seitenlänge.

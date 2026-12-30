@@ -13,6 +13,7 @@
 #include "config.h"
 #include "network.h"
 #include "ql_protocol.h"
+#include "web_assets.h"
 #include "web_page.h"
 
 namespace {
@@ -97,6 +98,26 @@ void handleRoot() {
   s_web.send_P(200, "text/html; charset=utf-8", kIndexHtml);
 }
 
+void handleLogoPng() {
+  s_web.sendHeader("Cache-Control", "public, max-age=86400");
+  s_web.send_P(200, "image/png", reinterpret_cast<const char*>(kAssetLogoPng), kAssetLogoPngLen);
+}
+
+void handleFaviconSvg() {
+  s_web.sendHeader("Cache-Control", "public, max-age=86400");
+  s_web.send_P(200, "image/svg+xml", reinterpret_cast<const char*>(kAssetFaviconSvg), kAssetFaviconSvgLen);
+}
+
+void handleFaviconIco() {
+  s_web.sendHeader("Cache-Control", "public, max-age=86400");
+  s_web.send_P(200, "image/x-icon", reinterpret_cast<const char*>(kAssetFaviconIco), kAssetFaviconIcoLen);
+}
+
+void handleAppleIcon() {
+  s_web.sendHeader("Cache-Control", "public, max-age=86400");
+  s_web.send_P(200, "image/png", reinterpret_cast<const char*>(kAssetAppleIconPng), kAssetAppleIconPngLen);
+}
+
 void handleStatus() {
   const RuntimeState st = stateSnapshot();
   AppConfig cfg;
@@ -177,6 +198,7 @@ void handleStatus() {
   c["mediaMode"] = cfg.mediaMode;
   c["density"] = cfg.density;
   c["speed"] = cfg.speed;
+  c["orientation"] = cfg.orientation;
   c["sendMediaSetup"] = cfg.sendMediaSetup;
   c["btName"] = cfg.btName;
   c["btAddr"] = cfg.btAddr;
@@ -275,6 +297,7 @@ void handleConfigPost() {
   if (ok && getUInt("mediaMode", v)) c.mediaMode = static_cast<uint8_t>(v); else ok = false;
   if (ok && getUInt("density", v)) c.density = static_cast<uint8_t>(v); else ok = false;
   if (ok && getUInt("speed", v)) c.speed = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("orientation", v)) c.orientation = static_cast<uint8_t>(v); else ok = false;
   if (ok) { ok = getBool("sendMediaSetup", c.sendMediaSetup); }
 
   if (!ok) {
@@ -427,6 +450,10 @@ void handleNotFound() {
 
 void webBegin() {
   s_web.on("/", HTTP_GET, handleRoot);
+  s_web.on("/favicon.ico", HTTP_GET, handleFaviconIco);
+  s_web.on("/favicon.svg", HTTP_GET, handleFaviconSvg);
+  s_web.on("/assets/logo.png", HTTP_GET, handleLogoPng);
+  s_web.on("/assets/apple-touch-icon.png", HTTP_GET, handleAppleIcon);
   s_web.on("/api/status", HTTP_GET, handleStatus);
   s_web.on("/api/config", HTTP_POST, handleConfigPost);
   s_web.on("/api/reboot", HTTP_POST, handleReboot);

@@ -47,6 +47,7 @@ void configDefaults(AppConfig& c) {
   c.density = 8;
   c.speed = 3;
   c.sendMediaSetup = true;
+  c.orientation = ctbridge::ORIENT_AUTO;
 }
 
 bool configNormalizeAddr(const char* in, char* out, size_t outLen) {
@@ -108,6 +109,7 @@ bool configValidate(const AppConfig& c, char* err, size_t errLen) {
   if (c.mediaMode > 2) return fail("Ungueltiger Medienmodus.");
   if (c.density > 15) return fail("Druckdichte muss zwischen 0 und 15 liegen.");
   if (c.speed < 1 || c.speed > 12) return fail("Druckgeschwindigkeit muss zwischen 1 und 12 liegen.");
+  if (c.orientation > 3) return fail("Ungueltige Ausrichtung.");
   if (err && errLen) err[0] = '\0';
   return true;
 }
@@ -122,6 +124,7 @@ ctbridge::TargetConfig configTarget(const AppConfig& c) {
   t.density = c.density;
   t.speed = c.speed;
   t.sendMediaSetup = c.sendMediaSetup;
+  t.orientation = c.orientation;
   return t;
 }
 
@@ -151,6 +154,7 @@ bool configLoad() {
   g_config.density = doc["density"] | 8;
   g_config.speed = doc["speed"] | 3;
   g_config.sendMediaSetup = doc["sendMediaSetup"] | true;
+  g_config.orientation = doc["orientation"] | static_cast<int>(ctbridge::ORIENT_AUTO);
 
   char err[128];
   if (!configValidate(g_config, err, sizeof(err))) {
@@ -177,6 +181,7 @@ bool configSave() {
   doc["density"] = g_config.density;
   doc["speed"] = g_config.speed;
   doc["sendMediaSetup"] = g_config.sendMediaSetup;
+  doc["orientation"] = g_config.orientation;
   String out;
   serializeJson(doc, out);
   s_prefs.begin("ctbridge", false);

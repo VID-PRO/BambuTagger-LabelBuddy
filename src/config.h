@@ -23,6 +23,7 @@ struct AppConfig {
   uint8_t density;          // 0..15
   uint8_t speed;            // 1..12
   bool sendMediaSetup;      // Send SIZE/GAP/DIRECTION/... (Clabel app style) or only DENSITY/SPEED/CLS
+  uint8_t orientation;      // 0 = Auto (BambuTagger), 1 = 0 deg, 2 = 90 deg CW, 3 = 90 deg CCW
 };
 
 extern AppConfig g_config;
