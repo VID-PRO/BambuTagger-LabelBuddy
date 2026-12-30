@@ -17,8 +17,8 @@
 
 namespace {
 
-constexpr const char* kApiLatest = "https://api.github.com/repos/VID-PRO/CtLabel-BT2Wifi/releases/latest";
-constexpr const char* kUserAgent = "CtLabel-BT2Wifi/" CTBRIDGE_VERSION;
+constexpr const char* kApiLatest = "https://api.github.com/repos/VID-PRO/BambuTagger-LabelBuddy/releases/latest";
+constexpr const char* kUserAgent = "BambuTagger-LabelBuddy/" LABELBUDDY_VERSION;
 // The min_spiffs partition table provides 0x1E0000 byte app slots.
 constexpr size_t kMaxFirmwareSize = 0x1D0000;
 constexpr uint32_t kOtaTaskStack = 14336;
@@ -225,19 +225,19 @@ bool fetchLatest(char* err, size_t errLen) {
   if (apiReleaseUrl[0]) {
     copyText(s_releaseUrl, sizeof(s_releaseUrl), apiReleaseUrl);
   } else {
-    snprintf(s_releaseUrl, sizeof(s_releaseUrl), "https://github.com/VID-PRO/CtLabel-BT2Wifi/releases/tag/%s", tag);
+    snprintf(s_releaseUrl, sizeof(s_releaseUrl), "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/tag/%s", tag);
   }
   return true;
 }
 
 bool runCheck(char* err, size_t errLen) {
   if (!fetchLatest(err, errLen)) return false;
-  const bool available = strcmp(s_latestVersion, CTBRIDGE_VERSION) != 0;
+  const bool available = strcmp(s_latestVersion, LABELBUDDY_VERSION) != 0;
   char status[160];
   if (available) {
-    snprintf(status, sizeof(status), "Update verfuegbar: v%s (installiert: v%s)", s_latestVersion, CTBRIDGE_VERSION);
+    snprintf(status, sizeof(status), "Update verfuegbar: v%s (installiert: v%s)", s_latestVersion, LABELBUDDY_VERSION);
   } else {
-    snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", CTBRIDGE_VERSION);
+    snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", LABELBUDDY_VERSION);
   }
   stateLock();
   RuntimeState& st = stateData();
@@ -260,13 +260,13 @@ bool runUpdate(char* err, size_t errLen) {
   st0.otaChecked = true;
   copyText(st0.otaLatestVersion, sizeof(st0.otaLatestVersion), s_latestVersion);
   copyText(st0.otaReleaseUrl, sizeof(st0.otaReleaseUrl), s_releaseUrl);
-  const bool alreadyCurrent = strcmp(s_latestVersion, CTBRIDGE_VERSION) == 0;
+  const bool alreadyCurrent = strcmp(s_latestVersion, LABELBUDDY_VERSION) == 0;
   st0.otaUpdateAvailable = !alreadyCurrent;
   stateUnlock();
 
   if (alreadyCurrent) {
     char status[160];
-    snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", CTBRIDGE_VERSION);
+    snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", LABELBUDDY_VERSION);
     setProgress(0, status);
     logPrintf("OTA: %s", status);
     return true;
@@ -431,7 +431,7 @@ bool runUpdate(char* err, size_t errLen) {
 
 void otaTaskEntry(void* arg) {
   const OtaJob job = static_cast<OtaJob>(reinterpret_cast<uintptr_t>(arg));
-  logPrintf("OTA: %s gestartet (installiert v%s)", job == OTA_JOB_UPDATE ? "Update" : "Update-Suche", CTBRIDGE_VERSION);
+  logPrintf("OTA: %s gestartet (installiert v%s)", job == OTA_JOB_UPDATE ? "Update" : "Update-Suche", LABELBUDDY_VERSION);
 
   // Give the print task time to drop the BLE link; this frees enough heap for
   // the TLS handshake and JSON documents.

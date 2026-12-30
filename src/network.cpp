@@ -9,8 +9,8 @@
 
 namespace {
 
-constexpr const char* kApSsid = "CtLabel-BT2Wifi";
-constexpr const char* kApPass = "ctlabel-bt2wifi";
+constexpr const char* kApSsid = "BambuTagger-LabelBuddy";
+constexpr const char* kApPass = "987654321";  // same hotspot password as BambuTagger-Gateway
 constexpr uint32_t kBootConnectTimeoutMs = 15000;
 constexpr uint32_t kLostFallbackDelayMs = 15000;
 

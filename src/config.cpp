@@ -35,7 +35,7 @@ void configDefaults(AppConfig& c) {
   memset(&c, 0, sizeof(c));
   c.wifiSsid[0] = '\0';
   c.wifiPass[0] = '\0';
-  copyString(c.hostname, sizeof(c.hostname), "ctlabel-bt2wifi");
+  copyString(c.hostname, sizeof(c.hostname), "bambutagger-labelbuddy");
   copyString(c.qlTape, sizeof(c.qlTape), "50");
   copyString(c.btName, sizeof(c.btName), "CT221B");
   c.btAddr[0] = '\0';
@@ -47,7 +47,7 @@ void configDefaults(AppConfig& c) {
   c.density = 8;
   c.speed = 3;
   c.sendMediaSetup = true;
-  c.orientation = ctbridge::ORIENT_AUTO;
+  c.orientation = labelbuddy::ORIENT_AUTO;
   c.fitMode = 0;
   c.marginMm = 1;
 }
@@ -98,7 +98,7 @@ bool configValidate(const AppConfig& c, char* err, size_t errLen) {
   }
   if (c.hostname[0] == '-' || c.hostname[hl - 1] == '-') return fail("Hostname darf nicht mit einem Bindestrich beginnen oder enden.");
 
-  if (!ctbridge::findTapeSpec(c.qlTape)) return fail("Unbekanntes virtuelles QL-Band.");
+  if (!labelbuddy::findTapeSpec(c.qlTape)) return fail("Unbekanntes virtuelles QL-Band.");
   if (strlen(c.btName) > sizeof(c.btName) - 1) return fail("Bluetooth-Namensfilter ist zu lang.");
   char addr[20];
   if (!configNormalizeAddr(c.btAddr, addr, sizeof(addr))) return fail("Bluetooth-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
@@ -118,8 +118,8 @@ bool configValidate(const AppConfig& c, char* err, size_t errLen) {
   return true;
 }
 
-ctbridge::TargetConfig configTarget(const AppConfig& c) {
-  ctbridge::TargetConfig t;
+labelbuddy::TargetConfig configTarget(const AppConfig& c) {
+  labelbuddy::TargetConfig t;
   t.rollWidthMm = c.rollWidthMm;
   t.printWidthMm = c.printWidthMm;
   t.labelHeightMm = c.labelHeightMm;
@@ -136,9 +136,17 @@ ctbridge::TargetConfig configTarget(const AppConfig& c) {
 
 bool configLoad() {
   configDefaults(g_config);
-  s_prefs.begin("ctbridge", true);
+  bool legacyNamespace = false;
+  s_prefs.begin("labelbuddy", true);
   String json = s_prefs.getString("cfg", "");
   s_prefs.end();
+  if (json.length() == 0) {
+    // Migration from the former project name (CtLabel-BT2Wifi).
+    s_prefs.begin("ctbridge", true);
+    json = s_prefs.getString("cfg", "");
+    s_prefs.end();
+    legacyNamespace = json.length() > 0;
+  }
   if (json.length() == 0) return false;
 
   DynamicJsonDocument doc(2048);
@@ -148,7 +156,7 @@ bool configLoad() {
   }
   copyString(g_config.wifiSsid, sizeof(g_config.wifiSsid), doc["wifiSsid"] | "");
   copyString(g_config.wifiPass, sizeof(g_config.wifiPass), doc["wifiPass"] | "");
-  copyString(g_config.hostname, sizeof(g_config.hostname), doc["hostname"] | "ctlabel-bt2wifi");
+  copyString(g_config.hostname, sizeof(g_config.hostname), doc["hostname"] | "bambutagger-labelbuddy");
   copyString(g_config.qlTape, sizeof(g_config.qlTape), doc["qlTape"] | "50");
   copyString(g_config.btName, sizeof(g_config.btName), doc["btName"] | "CT221B");
   copyString(g_config.btAddr, sizeof(g_config.btAddr), doc["btAddr"] | "");
@@ -160,15 +168,24 @@ bool configLoad() {
   g_config.density = doc["density"] | 8;
   g_config.speed = doc["speed"] | 3;
   g_config.sendMediaSetup = doc["sendMediaSetup"] | true;
-  g_config.orientation = doc["orientation"] | static_cast<int>(ctbridge::ORIENT_AUTO);
+  g_config.orientation = doc["orientation"] | static_cast<int>(labelbuddy::ORIENT_AUTO);
   g_config.fitMode = doc["fitMode"] | 0;
   g_config.marginMm = doc["marginMm"] | 1;
+
+  bool migrate = legacyNamespace;
+  if (strcmp(g_config.hostname, "ctlabel-bt2wifi") == 0) {
+    // Old default hostname -> new project hostname, unless the user chose a
+    // custom name.
+    copyString(g_config.hostname, sizeof(g_config.hostname), "bambutagger-labelbuddy");
+    migrate = true;
+  }
 
   char err[128];
   if (!configValidate(g_config, err, sizeof(err))) {
     configDefaults(g_config);
     return false;
   }
+  if (migrate) configSave();
   return true;
 }
 
@@ -194,13 +211,17 @@ bool configSave() {
   doc["marginMm"] = g_config.marginMm;
   String out;
   serializeJson(doc, out);
-  s_prefs.begin("ctbridge", false);
+  s_prefs.begin("labelbuddy", false);
   size_t written = s_prefs.putString("cfg", out);
   s_prefs.end();
   return written == out.length();
 }
 
 void configErase() {
+  s_prefs.begin("labelbuddy", false);
+  s_prefs.clear();
+  s_prefs.end();
+  // Also remove a configuration left behind by the former project name.
   s_prefs.begin("ctbridge", false);
   s_prefs.clear();
   s_prefs.end();

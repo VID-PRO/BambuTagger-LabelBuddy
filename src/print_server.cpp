@@ -120,19 +120,19 @@ void PrintServer::mappedErrors(bool& disconnected, uint8_t& err1, uint8_t& err2)
   err1 = 0;
   err2 = 0;
   if (!s.bleConnected) {
-    err1 |= ctbridge::kQlError1PrinterOff;
-    err2 |= ctbridge::kQlError2CommError;
+    err1 |= labelbuddy::kQlError1PrinterOff;
+    err2 |= labelbuddy::kQlError2CommError;
     return;
   }
   switch (s.ctStatus) {
     case 0x04:
-      err1 |= ctbridge::kQlError1NoMedia;
+      err1 |= labelbuddy::kQlError1NoMedia;
       break;
     case 0x05:
-      err2 |= ctbridge::kQlError2CoverOpen;
+      err2 |= labelbuddy::kQlError2CoverOpen;
       break;
     case 0x01:
-      err2 |= ctbridge::kQlError2System;
+      err2 |= labelbuddy::kQlError2System;
       break;
     default:
       break;
@@ -141,7 +141,7 @@ void PrintServer::mappedErrors(bool& disconnected, uint8_t& err1, uint8_t& err2)
 
 void PrintServer::sendStatus(uint8_t statusType, uint8_t extraErr1, uint8_t extraErr2) {
   if (!client_.connected()) return;
-  const ctbridge::TapeSpec* tape = ctbridge::findTapeSpec(g_config.qlTape);
+  const labelbuddy::TapeSpec* tape = labelbuddy::findTapeSpec(g_config.qlTape);
   if (!tape) return;
   bool disconnected = false;
   uint8_t err1 = 0, err2 = 0;
@@ -149,7 +149,7 @@ void PrintServer::sendStatus(uint8_t statusType, uint8_t extraErr1, uint8_t extr
   err1 |= extraErr1;
   err2 |= extraErr2;
   uint8_t block[32];
-  ctbridge::buildQlStatus(block, *tape, statusType, err1, err2);
+  labelbuddy::buildQlStatus(block, *tape, statusType, err1, err2);
   const size_t n = client_.write(block, sizeof(block));
   if (n != sizeof(block)) {
     logPrintf("Warnung: QL-Status konnte nicht vollstaendig gesendet werden (%u/%u)", static_cast<unsigned>(n),
@@ -209,7 +209,7 @@ void PrintServer::onMode(uint8_t mode) {
 }
 
 void PrintServer::onStatusRequest() {
-  sendStatus(ctbridge::kQlStatusReply);
+  sendStatus(labelbuddy::kQlStatusReply);
   bool disconnected = false;
   uint8_t err1 = 0, err2 = 0;
   mappedErrors(disconnected, err1, err2);
@@ -220,14 +220,14 @@ void PrintServer::onStatusRequest() {
   }
 }
 
-void PrintServer::onPageBegin(const ctbridge::QLPageHeader& h) {
-  tape_ = ctbridge::findTapeSpec(g_config.qlTape);
+void PrintServer::onPageBegin(const labelbuddy::QLPageHeader& h) {
+  tape_ = labelbuddy::findTapeSpec(g_config.qlTape);
   if (!tape_) {
     pageOk_ = false;
     copyText(pageError_, sizeof(pageError_), "Virtuelles QL-Band ungueltig");
     return;
   }
-  const ctbridge::TargetConfig target = configTarget(g_config);
+  const labelbuddy::TargetConfig target = configTarget(g_config);
   converter_.setTarget(target);
 
   std::string err;
@@ -265,16 +265,16 @@ void PrintServer::onPageEnd(bool finalPage) {
   (void)finalPage;
   if (!pageOk_) {
     stateSetError(pageError_[0] ? pageError_ : "QL-Seite konnte nicht verarbeitet werden");
-    sendStatus(ctbridge::kQlStatusError, 0, ctbridge::kQlError2System);
+    sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2System);
     pageOk_ = true;
     pageError_[0] = '\0';
     return;
   }
 
-  const ctbridge::ConvertStats stats = converter_.finishPage();
+  const labelbuddy::ConvertStats stats = converter_.finishPage();
   if (!stats.ok) {
     stateSetError(stats.error ? stats.error : "QL-Seite konnte nicht umgewandelt werden");
-    sendStatus(ctbridge::kQlStatusError, 0, ctbridge::kQlError2System);
+    sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2System);
     pageOk_ = true;
     return;
   }
@@ -283,7 +283,7 @@ void PrintServer::onPageEnd(bool finalPage) {
     logPrintf("Warnung: QL-Seite unvollstaendig empfangen (%u von %u Zeilen)", stats.receivedRows, stats.declaredRows);
   }
 
-  const ctbridge::TargetConfig target = converter_.target();
+  const labelbuddy::TargetConfig target = converter_.target();
   logPrintf("Druck: QL %s, %u Zeilen -> CT221B %ux%u mm, Inhalt %ux%u dots bei (%u,%u), Faktor %.2f", tape_->id,
             stats.declaredRows, target.printWidthMm, target.labelHeightMm, stats.contentWidth, stats.contentHeight,
             stats.offsetX, stats.offsetY, stats.scale);
@@ -294,7 +294,7 @@ void PrintServer::onPageEnd(bool finalPage) {
   }
   if (!g_ble.isConnected()) {
     stateSetError("CT221B nicht verbunden - Druckauftrag verworfen");
-    sendStatus(ctbridge::kQlStatusError, 0, ctbridge::kQlError2CommError);
+    sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2CommError);
     pageOk_ = true;
     return;
   }
@@ -303,7 +303,7 @@ void PrintServer::onPageEnd(bool finalPage) {
                                     converter_.bitmap().size());
   if (!ok) {
     stateSetError("Uebertragung an den CT221B fehlgeschlagen");
-    sendStatus(ctbridge::kQlStatusError, 0, ctbridge::kQlError2CommError);
+    sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2CommError);
     pageOk_ = true;
     return;
   }
@@ -328,7 +328,7 @@ void PrintServer::onPageEnd(bool finalPage) {
   st.lastError[0] = '\0';
   stateUnlock();
 
-  sendStatus(ctbridge::kQlStatusCompleted);
+  sendStatus(labelbuddy::kQlStatusCompleted);
   pageOk_ = true;
   pageError_[0] = '\0';
 }
@@ -361,7 +361,7 @@ void PrintServer::tryTestPrint() {
     return;
   }
 
-  const ctbridge::TargetConfig target = configTarget(g_config);
+  const labelbuddy::TargetConfig target = configTarget(g_config);
   std::vector<uint8_t> bitmap;
   buildTestPattern(target, bitmap);
   const uint16_t wb = target.printWidthMm;

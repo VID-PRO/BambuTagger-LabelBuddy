@@ -2,7 +2,7 @@
   <img src="Logo/klein.png" alt="BambuTagger" width="220">
 </p>
 
-# CtLabel-BT2Wifi
+# BambuTagger-LabelBuddy
 
 **Ein M5Stack Atom Lite als Brücke zwischen Brother QL-600 (Netzwerk / TCP 9100) und Clabel CT221B (Bluetooth LE).**
 
@@ -33,7 +33,7 @@ Die Host-Unit-Tests des Protokollkerns laufen mit 408 Prüfungen fehlerfrei.
 | **Weboberfläche** | Look &amp; Feel wie beim BambuTagger-Gateway: Sidebar-Navigation (Übersicht, Drucker, Netzwerk, Firmware, Anleitung), Live-Status-Leiste, große Karten, Mint-Akzent, BambuTagger-Logo und Favicon; Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, GitHub-OTA, BLE neu verbinden/vergessen |
 | **Ausrichtung** | Automatische Korrektur des 90°-Links-Drehs von BambuTagger/Bambuddy sowie manuell 0°, 90° rechts, 90° links |
 | **Einpassung** | Proportional (Seitenverhältnis, kein Hochskalieren) oder **Etikett füllen** (nutzt die volle nutzbare Breite und Höhe), mit einstellbarem Sicherheitsrand (0–5 mm) |
-| **Netzwerk** | mDNS (`ctlabel-bt2wifi.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
+| **Netzwerk** | mDNS (`bambutagger-labelbuddy.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
 | **GitHub-OTA** | Firmware-Update direkt aus dem neuesten GitHub-Release: Version prüfen, `firmware.bin` mit Fortschrittsanzeige laden, SHA-256 gegen `firmware.json` prüfen, in den OTA-Slot schreiben und neu starten |
 | **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
 
@@ -188,7 +188,7 @@ automatisch zu jedem **veröffentlichten GitHub-Release**:
 
 | Datei | Inhalt | Flash-Adresse |
 | --- | --- | --- |
-| `CtLabel-BT2Wifi.bin` | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
+| `BambuTagger-LabelBuddy.bin` | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
 | `firmware.bin` | Nur App-Image (für GitHub-OTA und manuelles Flashen) | `0x10000` |
 | `firmware.json` | OTA-Manifest: Version, Dateigröße und SHA-256 von `firmware.bin` | – |
 | `SHA256SUMS.txt` | SHA-256-Prüfsummen aller Release-Dateien | – |
@@ -196,15 +196,15 @@ automatisch zu jedem **veröffentlichten GitHub-Release**:
 Factory-Image per esptool flashen (z. B. im Download-Ordner):
 
 ```bash
-python -m esptool --chip esp32 write-flash 0x0 CtLabel-BT2Wifi.bin
+python -m esptool --chip esp32 write-flash 0x0 BambuTagger-LabelBuddy.bin
 ```
 
 Die Action kann auch manuell über **Actions → Release Firmware → Run workflow** gestartet werden. Dann wird kein
-Release verändert; die Dateien stehen als Workflow-Artefakt `CtLabel-BT2Wifi-firmware` zum Download bereit.
+Release verändert; die Dateien stehen als Workflow-Artefakt `BambuTagger-LabelBuddy-firmware` zum Download bereit.
 Lokal lässt sich die Version für einen Build über die Umgebungsvariable setzen:
 
 ```bash
-CTBRIDGE_VERSION=v1.2.3 pio run -e atom
+LABELBUDDY_VERSION=v1.2.3 pio run -e atom
 ```
 
 Ohne Tag/Umgebungsvariable meldet ein lokaler Build `0.0.0-dev`.
@@ -215,7 +215,7 @@ Die Firmware kann sich direkt aus dem neuesten **veröffentlichten GitHub-Releas
 ohne PlatformIO. In der Weboberfläche gibt es dafür die Karte **Firmware-Update (GitHub)**:
 
 1. **Nach Update suchen** fragt die GitHub-API nach dem neuesten Release, lädt dessen `firmware.json` und vergleicht
-   die Version mit der installierten Firmware (`CTBRIDGE_VERSION`).
+   die Version mit der installierten Firmware (`LABELBUDDY_VERSION`).
 2. **Auf vX.Y.Z aktualisieren** lädt `firmware.bin` (nur das App-Image) aus dem Release in den inaktiven OTA-Slot,
    berechnet während des Downloads die SHA-256-Prüfsumme und vergleicht sie mit `firmware.json`.
 3. Nur wenn Größe und Prüfsumme exakt passen, wird das Image mit `Update.end(true)` als bootfähig markiert und der
@@ -243,13 +243,13 @@ Voraussetzungen und Verhalten:
 
 1. Atom Lite per USB mit Strom versorgen. Beim ersten Start gibt es keine WLAN-Daten → er öffnet den Access Point.
 2. Mit Smartphone/PC verbinden:
-   * **SSID:** `CtLabel-BT2Wifi`
-   * **Passwort:** `ctlabel-bt2wifi`
+   * **SSID:** `BambuTagger-LabelBuddy`
+   * **Passwort:** `987654321` (wie beim BambuTagger-Gateway)
    * **Webseite:** `http://192.168.4.1/` (Captive Portal öffnet sich meist automatisch)
 3. In der Weboberfläche WLAN auswählen (2,4 GHz!), Passwort eingeben, Einstellungen prüfen und **Speichern & neu starten**.
 4. Nach dem Neustart verbindet sich der Atom Lite mit dem WLAN. Die IP-Adresse steht danach in der Weboberfläche,
-   im Router oder im seriellen Log (115200 Baud). Der Hostname ist standardmäßig `ctlabel-bt2wifi` (`ctlabel-bt2wifi.local`).
-5. Schlägt die WLAN-Verbindung fehl, startet nach 15 Sekunden automatisch wieder der Access Point `CtLabel-BT2Wifi`
+   im Router oder im seriellen Log (115200 Baud). Der Hostname ist standardmäßig `bambutagger-labelbuddy` (`bambutagger-labelbuddy.local`).
+5. Schlägt die WLAN-Verbindung fehl, startet nach 15 Sekunden automatisch wieder der Access Point `BambuTagger-LabelBuddy`
    (der Verbindungsversuch läuft im Hintergrund weiter).
 
 > Das Einrichtungs-WLAN ist WPA2-geschützt, die Weboberfläche selbst hat aber keine Anmeldung. Nur im eigenen LAN nutzen.
@@ -263,11 +263,11 @@ Voraussetzungen und Verhalten:
 | Feld | Wert |
 | --- | --- |
 | **Printer type** | Brother QL (network) |
-| **Address** | `<IP-des-Atom-Lite>:9100`, z. B. `192.168.1.50:9100` (oder `ctlabel-bt2wifi.local:9100`, wenn mDNS aufgelöst wird) |
+| **Address** | `<IP-des-Atom-Lite>:9100`, z. B. `192.168.1.50:9100` (oder `bambutagger-labelbuddy.local:9100`, wenn mDNS aufgelöst wird) |
 | **Model** | **QL-600** |
-| **Loaded tape** | Muss **exakt** dem virtuellen Band in der CtLabel-BT2Wifi-Weboberfläche entsprechen |
+| **Loaded tape** | Muss **exakt** dem virtuellen Band in der BambuTagger-LabelBuddy-Weboberfläche entsprechen |
 
-Danach **Test print** in BambuTagger/Bambuddy auslösen oder direkt in der CtLabel-BT2Wifi-Weboberfläche
+Danach **Test print** in BambuTagger/Bambuddy auslösen oder direkt in der BambuTagger-LabelBuddy-Weboberfläche
 **Testetikett senden** drücken.
 
 ### Virtuelles Band ↔ tatsächliches CT221B-Etikett
@@ -326,7 +326,7 @@ Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png`
 | Feld | Standard | Bedeutung |
 | --- | --- | --- |
 | WLAN-Name / Passwort | – | 2,4-GHz-Netz. Passwort leer lassen = gespeichertes Passwort behalten; „Offenes WLAN“ löscht es |
-| Hostname | `ctlabel-bt2wifi` | mDNS-Name (Kleinbuchstaben, Ziffern, Bindestrich) |
+| Hostname | `bambutagger-labelbuddy` | mDNS-Name (Kleinbuchstaben, Ziffern, Bindestrich) |
 | Virtuelles Band | `50` | QL-Medium, das der Proxy meldet (12, 29, 38, 50, 54, 62, 29x90, 62x29) |
 | Rollenbreite | `50 mm` | Physische Breite der CT221B-Rolle; TSPL-`SIZE`-Breite |
 | Druckbreite | `48 mm` | Bedruckbare Breite; entspricht Bytes pro Bitmap-Zeile (1 Byte = 8 Punkte). Max. 48 |
@@ -478,7 +478,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 
 | Symptom | Ursache / Lösung |
 | --- | --- |
-| Webseite nicht erreichbar | Nach dem Flashen `CtLabel-BT2Wifi` / `ctlabel-bt2wifi` verbinden und `http://192.168.4.1/` öffnen. Nach WLAN-Verbindung die IP im Router suchen; `ctlabel-bt2wifi.local` versuchen. 5-GHz-WLAN wird nicht unterstützt. |
+| Webseite nicht erreichbar | Nach dem Flashen `BambuTagger-LabelBuddy` / `bambutagger-labelbuddy` verbinden und `http://192.168.4.1/` öffnen. Nach WLAN-Verbindung die IP im Router suchen; `bambutagger-labelbuddy.local` versuchen. 5-GHz-WLAN wird nicht unterstützt. |
 | BambuTagger meldet „Label printer not reachable“ | Falsche IP/Port, anderes WLAN, Port 9100 blockiert. IP in der Weboberfläche mit der Adresse in BambuTagger vergleichen. |
 | „Printer reports: printer turned off, communication error“ | Der Atom Lite hat keine BLE-Verbindung zum CT221B. CT221B einschalten, in Reichweite bringen, Weboberfläche → **Verbindung neu aufbauen** oder **BLE-Adresse vergessen**. Protokoll prüfen: „CT221B nicht gefunden“ → Namensfilter anpassen. |
 | „The printer has … tape loaded, the settings say …“ | Virtuelles Band in der Weboberfläche ≠ „Loaded tape“ in BambuTagger/Bambuddy. Beide auf denselben Wert stellen. |
@@ -492,7 +492,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | `CT221B nicht gefunden` | CT221B muss eingeschaltet und **nicht** mit einem anderen Gerät (z. B. Handy-App) verbunden sein. Nur ein BLE-Central gleichzeitig. Filter auf `CT221B` stellen, Adresse vergessen und neu suchen. |
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |
 | Testetikett wird gedruckt, aber BambuTagger nicht | Dann funktioniert die BLE-Strecke; Problem liegt bei TCP/Band-Einstellungen. Virtuelles Band und BambuTagger-Medium abgleichen, IP/Port prüfen. |
-| Kein Zugriff auf `ctlabel-bt2wifi.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
+| Kein Zugriff auf `bambutagger-labelbuddy.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
 | OTA: „Noch kein GitHub-Release vorhanden“ | Es gibt noch kein veröffentlichtes Release. Ein Release mit Tag `vX.Y.Z` anlegen und veröffentlichen; die Release-Action muss `firmware.json` und `firmware.bin` anhängen. |
 | OTA: „Release enthaelt keine firmware.json“ | Das Release wurde mit einer älteren Action oder manuell ohne Manifest erstellt. Release-Workflow neu ausführen bzw. Release mit den Asset-Dateien neu veröffentlichen. |
 | OTA: „GitHub-API antwortet mit HTTP 403“ | Meist das anonyme GitHub-API-Ratelimit (60 Abfragen/Stunde pro IP). Später erneut versuchen. |
@@ -525,7 +525,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
   Heim-/Werkstattnetz, nicht ins Internet.
 * Die Weboberfläche ist nicht passwortgeschützt; sie zeigt ebenfalls das WLAN-Passwort nicht an, erlaubt aber
   Änderungen. Zugriff über Router-/Firewall-Regeln einschränken, wenn nötig.
-* Das Konfigurations-WLAN `CtLabel-BT2Wifi` ist WPA2-geschützt (Passwort `ctlabel-bt2wifi`). Nach der Einrichtung
+* Das Konfigurations-WLAN `BambuTagger-LabelBuddy` ist WPA2-geschützt (Passwort `987654321`, wie beim BambuTagger-Gateway). Nach der Einrichtung
   ist es nur im Fallback aktiv.
 
 ---
@@ -548,4 +548,4 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 Das Projekt steht unter der AGPL-3.0 (GNU Affero General Public License, Version 3). Wer eine modifizierte Version
 über ein Netzwerk zugänglich macht, muss den Nutzern dieser Version den Quellcode der laufenden Fassung ebenfalls
 zur Verfügung stellen (Abschnitt 13 der AGPL). Der Quellcode dieses Projekts liegt unter
-<https://github.com/VID-PRO/CtLabel-BT2Wifi>; die Weboberfläche verlinkt im Footer ebenfalls auf das Repository.
+<https://github.com/VID-PRO/BambuTagger-LabelBuddy>; die Weboberfläche verlinkt im Footer ebenfalls auf das Repository.

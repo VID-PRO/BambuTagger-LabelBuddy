@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION_HEADER = ROOT / "src" / "build_version.h"
 FIRMWARE = ROOT / "dist" / "firmware.bin"
 OUT = ROOT / "dist" / "firmware.json"
-VERSION_RE = re.compile(r'#define\s+CTBRIDGE_VERSION\s+"([^"]+)"')
+VERSION_RE = re.compile(r'#define\s+LABELBUDDY_VERSION\s+"([^"]+)"')
 
 
 def main() -> int:
@@ -31,7 +31,7 @@ def main() -> int:
         return 1
     m = VERSION_RE.search(VERSION_HEADER.read_text(encoding="utf-8"))
     if not m:
-        print(f"error: no CTBRIDGE_VERSION in {VERSION_HEADER}", file=sys.stderr)
+        print(f"error: no LABELBUDDY_VERSION in {VERSION_HEADER}", file=sys.stderr)
         return 1
     version = m.group(1)
     data = FIRMWARE.read_bytes()

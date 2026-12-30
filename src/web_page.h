@@ -8,7 +8,7 @@ static const char kIndexHtml[] PROGMEM = R"CTHTML(<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101010">
-<title>CtLabel-BT2Wifi · BambuTagger</title>
+<title>BambuTagger-LabelBuddy · BambuTagger</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="alternate icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -327,7 +327,7 @@ table.tbl tr:first-child td{border-top:0}
   <aside class="sidebar">
     <a class="brand" href="#/overview">
       <img class="brand-logo" src="/assets/bambutagger.png" alt="BambuTagger Logo">
-      <span class="brand-copy"><span class="brand-name">BambuTagger</span><span class="brand-sub">CTLABEL BT2WIFI</span></span>
+      <span class="brand-copy"><span class="brand-name">BambuTagger</span><span class="brand-sub">LABELBUDDY</span></span>
     </a>
     <nav class="nav" aria-label="Hauptnavigation">
       <a class="nav-item" href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Übersicht</span></a>
@@ -350,7 +350,7 @@ table.tbl tr:first-child td{border-top:0}
     <div class="mobile-bar">
       <a class="brand" href="#/overview">
         <img class="brand-logo" src="/assets/bambutagger.png" alt="BambuTagger Logo">
-        <span class="brand-copy"><span class="brand-name">BambuTagger</span><span class="brand-sub">CTLABEL BT2WIFI</span></span>
+        <span class="brand-copy"><span class="brand-name">BambuTagger</span><span class="brand-sub">LABELBUDDY</span></span>
       </a>
       <span id="mobileBadge" class="badge badge-muted"><span class="badge-dot"></span>–</span>
     </div>
@@ -366,8 +366,8 @@ table.tbl tr:first-child td{border-top:0}
       <main class="content">
         <div id="apBanner" class="banner hidden">
           <span class="dot"></span>
-          <span><b>Einrichtungsmodus:</b> Der Atom Lite stellt den Access Point <b id="apSsidTxt">CtLabel-BT2Wifi</b> bereit
-          (Passwort <b id="apPassTxt">ctlabel-bt2wifi</b>, Seite <b>http://192.168.4.1/</b>). WLAN-Daten eingeben und speichern –
+          <span><b>Einrichtungsmodus:</b> Der Atom Lite stellt den Access Point <b id="apSsidTxt">BambuTagger-LabelBuddy</b> bereit
+          (Passwort <b id="apPassTxt">987654321</b>, Seite <b>http://192.168.4.1/</b>). WLAN-Daten eingeben und speichern –
           danach verbindet sich das Gerät mit deinem Heim-/Werkstatt-WLAN.</span>
         </div>
 
@@ -387,7 +387,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="hero-top">
                 <div>
                   <div class="eyebrow">Bridge</div>
-                  <div class="hero-title">CtLabel-BT2Wifi</div>
+                  <div class="hero-title">BambuTagger-LabelBuddy</div>
                   <div class="hero-meta" id="heroMeta">v– · –</div>
                 </div>
                 <span id="heroBadge" class="badge badge-muted"><span class="badge-dot"></span>–</span>
@@ -596,7 +596,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="form-grid">
                 <div class="field"><label class="field-label" for="wifiPass">WLAN-Passwort</label><input class="input" type="password" id="wifiPass" maxlength="64" placeholder="unverändert lassen" autocomplete="new-password">
                   <p class="field-hint">Leer lassen, um das gespeicherte Passwort zu behalten.</p></div>
-                <div class="field"><label class="field-label" for="hostname">Hostname (mDNS)</label><input class="input" type="text" id="hostname" maxlength="31" placeholder="ctlabel-bt2wifi">
+                <div class="field"><label class="field-label" for="hostname">Hostname (mDNS)</label><input class="input" type="text" id="hostname" maxlength="31" placeholder="bambutagger-labelbuddy">
                   <p class="field-hint">Erreichbar als <code>hostname.local</code> (Kleinbuchstaben, Ziffern, Bindestrich).</p></div>
               </div>
               <label class="check"><input type="checkbox" id="openNet"><span>Offenes WLAN (kein Passwort)<small>Nur aktivieren, wenn das Netzwerk tatsächlich ohne Passwort betrieben wird.</small></span></label>
@@ -625,7 +625,7 @@ table.tbl tr:first-child td{border-top:0}
                   <span class="card-action badge badge-accent"><span class="badge-dot"></span><span id="fwBadge">–</span></span>
                 </div>
                 <div class="kv-table" style="grid-template-columns:minmax(0,1fr)">
-                  <div class="kv-row"><span class="k">Firmware</span><span class="v">CtLabel-BT2Wifi <span id="statFw">–</span></span></div>
+                  <div class="kv-row"><span class="k">Firmware</span><span class="v">BambuTagger-LabelBuddy <span id="statFw">–</span></span></div>
                   <div class="kv-row"><span class="k">Chip</span><span class="v" id="fwChip">–</span></div>
                   <div class="kv-row"><span class="k">CPU</span><span class="v" id="fwCpu">–</span></div>
                   <div class="kv-row"><span class="k">Hostname</span><span class="v mono" id="fwHost">–</span></div>
@@ -673,7 +673,7 @@ table.tbl tr:first-child td{border-top:0}
               </div>
               <div class="ota-note">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-                <span>Das Update wird von <code>github.com/VID-PRO/CtLabel-BT2Wifi</code> geladen, gegen die Prüfsumme in <code>firmware.json</code>
+                <span>Das Update wird von <code>github.com/VID-PRO/BambuTagger-LabelBuddy</code> geladen, gegen die Prüfsumme in <code>firmware.json</code>
                   geprüft und in den freien OTA-Slot geschrieben. Bei einem Fehler bleibt die bisherige Firmware aktiv. Währenddessen ist der Druck pausiert.</span>
               </div>
             </div>
@@ -704,7 +704,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="card-title">QL-600 einrichten</div>
                 <div class="guide-list">
                   <div class="guide-step"><span class="step-num">1</span><div><strong>Labelprinter öffnen</strong><span>Einstellungen → Filament → Label printer. Als Typ <b>Brother QL (Netzwerk)</b> wählen.</span></div></div>
-                  <div class="guide-step"><span class="step-num">2</span><div><strong>Adresse eintragen</strong><span><code>ctlabel-bt2wifi.local:9100</code> oder die IP-Adresse des Atom Lite mit Port <code>9100</code>.</span></div></div>
+                  <div class="guide-step"><span class="step-num">2</span><div><strong>Adresse eintragen</strong><span><code>bambutagger-labelbuddy.local:9100</code> oder die IP-Adresse des Atom Lite mit Port <code>9100</code>.</span></div></div>
                   <div class="guide-step"><span class="step-num">3</span><div><strong>Modell &amp; Band wählen</strong><span>Modell <b>QL-600</b>. „Loaded tape“ muss exakt dem virtuellen Band auf der Seite <a href="#/printer" style="color:var(--accent)">Drucker</a> entsprechen.</span></div></div>
                   <div class="guide-step"><span class="step-num">4</span><div><strong>Testdruck</strong><span>In BambuTagger/Bambuddy „Test print“ auslösen oder auf der <a href="#/overview" style="color:var(--accent)">Übersicht</a> ein Testetikett senden.</span></div></div>
                 </div>
@@ -828,7 +828,7 @@ table.tbl tr:first-child td{border-top:0}
       <span class="footer-sep">·</span>
       <span>Kein offizielles Produkt von Brother, Clabel oder M5Stack.</span>
       <span class="footer-sep">·</span>
-      <span>© <a href="https://www.bambutagger.de" target="_blank" rel="noopener">BambuTagger</a> · AGPL-3.0 · <a href="https://github.com/VID-PRO/CtLabel-BT2Wifi" target="_blank" rel="noopener">Quellcode</a></span>
+      <span>© <a href="https://www.bambutagger.de" target="_blank" rel="noopener">BambuTagger</a> · AGPL-3.0 · <a href="https://github.com/VID-PRO/BambuTagger-LabelBuddy" target="_blank" rel="noopener">Quellcode</a></span>
     </footer>
   </div>
 </div>
@@ -869,7 +869,7 @@ table.tbl tr:first-child td{border-top:0}
     $('wifiPass').placeholder=c.wifiPassSet ? 'gesetzt – leer = unverändert' : 'kein Passwort gesetzt';
     $('openNet').checked=!!c.openNetwork;
     $('wifiPass').disabled=$('openNet').checked;
-    $('hostname').value=c.hostname||'ctlabel-bt2wifi';
+    $('hostname').value=c.hostname||'bambutagger-labelbuddy';
     $('qlTape').value=c.qlTape||'50';
     $('rollWidthMm').value=c.rollWidthMm;
     $('printWidthMm').value=c.printWidthMm;
@@ -904,7 +904,7 @@ table.tbl tr:first-child td{border-top:0}
     if(w.ap){ text('apSsidTxt',w.apSsid); text('apPassTxt',w.apPass); }
 
     // hero
-    text('heroMeta','v'+st.fw+' · '+(st.host||'ctlabel-bt2wifi')+'.local · '+ip);
+    text('heroMeta','v'+st.fw+' · '+(st.host||'bambutagger-labelbuddy')+'.local · '+ip);
     text('heroClient', q.client ? ('verbunden mit '+(q.clientIp||'Client')) : ('wartet auf Verbindung · Port '+q.port));
     var hb=$('heroBle'); if(hb){ hb.textContent=b.connected?(b.device||'CT221B'):(b.phaseText||'getrennt'); hb.className='state '+(b.connected?'ok':(b.phase===1||b.phase===2?'busy':'err')); }
     text('heroTape', q.tape+' · '+q.tapeLabel);
@@ -944,12 +944,12 @@ table.tbl tr:first-child td{border-top:0}
     text('statNetIp', w.sta ? w.ip : '–');
     text('statNetRssi', w.sta ? (w.rssi+' dBm') : '–');
     text('statNetAp', w.ap ? ('Aktiv · '+w.apSsid+' · '+w.apIp) : 'inaktiv');
-    text('statHost', (st.host||'ctlabel-bt2wifi')+'.local'); text('statNetMdns', (st.host||'ctlabel-bt2wifi')+'.local');
+    text('statHost', (st.host||'bambutagger-labelbuddy')+'.local'); text('statNetMdns', (st.host||'bambutagger-labelbuddy')+'.local');
     setBadge($('netBadge'), netReady ? (w.ap?'WLAN + HOTSPOT':'WLAN VERBUNDEN') : (w.ap?'HOTSPOT-MODUS':'GETRENNT'), netReady?'accent':(w.ap?'warning':'danger'));
 
     // firmware page
     text('statFw','v'+st.fw); text('fwBadge','v'+st.fw); text('fwChip', st.chip||'ESP32'); text('fwCpu',(st.cpuMhz||240)+' MHz');
-    text('fwHost',(st.host||'ctlabel-bt2wifi')+'.local'); text('fwUptime', fmtUptime(st.uptime)); text('fwMac', st.mac||'–');
+    text('fwHost',(st.host||'bambutagger-labelbuddy')+'.local'); text('fwUptime', fmtUptime(st.uptime)); text('fwMac', st.mac||'–');
     var ramTotal=Number(st.heapTotal)||1, ramFree=Number(st.heap)||0, ramPct=Math.max(0,Math.min(100,Math.round((ramTotal-ramFree)*100/ramTotal)));
     if($('ramBar')) $('ramBar').style.width=ramPct+'%';
     text('ramText', fmtBytes(ramTotal-ramFree)+' / '+fmtBytes(ramTotal)+' ('+ramPct+' %)');
@@ -991,7 +991,7 @@ table.tbl tr:first-child td{border-top:0}
     if($('railNodePrinter')) $('railNodePrinter').className='gw-node '+(b.connected?'is-on':(b.phase===1||b.phase===2?'is-mid':'is-off'));
     ['railLinkDot1','railLinkDot2','railLinkDot3','railLinkDot4'].forEach(function(id,i){ var e=$(id); if(e) e.className='gw-link-dot '+((i<2||b.connected)?'is-on':''); });
     text('railClientSub', q.client ? ('verbunden · '+(q.clientIp||'Client')) : 'BambuTagger · Port '+q.port);
-    text('railBridgeSub', bridgeAddr+' · '+(st.host||'ctlabel-bt2wifi')+'.local');
+    text('railBridgeSub', bridgeAddr+' · '+(st.host||'bambutagger-labelbuddy')+'.local');
     text('railPrinterSub', b.connected ? ((b.device||'CT221B')+' · '+(b.rssi||0)+' dBm') : (b.lastError||b.phaseText||'nicht verbunden'));
     text('railWifiVal', w.sta ? w.ssid : (w.ap?'Hotspot-Modus':'Getrennt')); text('railWifiSub', w.sta ? ((w.rssi||0)+' dBm · '+w.ip) : (w.ap?w.apSsid:'Kein WLAN'));
     text('railQlVal', q.tape); text('railQlSub', q.tapeLabel);
@@ -999,7 +999,7 @@ table.tbl tr:first-child td{border-top:0}
     if($('railBleBadge')){ $('railBleBadge').className='badge '+(b.connected?'badge-accent':(b.phase===1||b.phase===2?'badge-warning':'badge-danger')); $('railBleBadge').textContent=b.connected?(b.battery>=0?b.battery+' %':'OK'):'–'; }
     if($('railBleSub')) $('railBleSub').textContent=b.connected?('Bluetooth LE · MTU '+(b.mtu||'–')):'Bluetooth LE';
     if($('railOtaBadge')){ $('railOtaBadge').className='badge '+(o.busy?'badge-warning':(o.available?'badge-warning':(o.checked?'badge-accent':'badge-neutral'))); $('railOtaBadge').textContent=o.busy?(o.percent?o.percent+' %':'läuft'):(o.available?'Update':(o.checked?'aktuell':'–')); }
-    text('railAddr', bridgeAddr); text('railHost', (st.host||'ctlabel-bt2wifi')+'.local'); text('railFw','v'+st.fw); text('railUptime', fmtUptime(st.uptime));
+    text('railAddr', bridgeAddr); text('railHost', (st.host||'bambutagger-labelbuddy')+'.local'); text('railFw','v'+st.fw); text('railUptime', fmtUptime(st.uptime));
     text('railTape', q.tape); text('railLast', q.lastPrintAgo>=0 ? fmtAgo(q.lastPrintAgo) : 'noch nie');
     text('footFw','v'+st.fw);
 

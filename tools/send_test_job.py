@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send a Brother QL-600 raster job (like BambuTagger/Bambuddy) to CtLabel-BT2Wifi.
+"""Send a Brother QL-600 raster job (like BambuTagger/Bambuddy) to BambuTagger-LabelBuddy.
 
 The script performs the same TCP 9100 conversation as the Bambuddy QL driver:
 invalidate + initialize + status request, check the 32-byte QL status reply,
@@ -10,7 +10,7 @@ installed, --image PATH can be used to print an arbitrary picture instead.
 
 Examples:
     python tools/send_test_job.py --host 192.168.1.50 --tape 50 --length 30
-    python tools/send_test_job.py --host ctlabel-bt2wifi.local --tape 62x29
+    python tools/send_test_job.py --host bambutagger-labelbuddy.local --tape 62x29
     python tools/send_test_job.py --host 192.168.1.50 --image label.png
 """
 from __future__ import annotations
@@ -217,7 +217,7 @@ def read_status(sock: socket.socket, buf: bytearray, timeout: float) -> tuple[by
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Brother QL-600 Testauftrag an CtLabel-BT2Wifi senden")
+    ap = argparse.ArgumentParser(description="Brother QL-600 Testauftrag an BambuTagger-LabelBuddy senden")
     ap.add_argument("--host", default="192.168.4.1", help="IP oder Hostname des Atom Lite (Standard 192.168.4.1)")
     ap.add_argument("--port", type=int, default=9100)
     ap.add_argument("--tape", choices=sorted(TAPES), default="50", help="Virtuelles Band (muss zur Web-Konfiguration passen)")

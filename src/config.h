@@ -32,7 +32,7 @@ extern AppConfig g_config;
 void configDefaults(AppConfig& cfg);
 bool configValidate(const AppConfig& cfg, char* err, size_t errLen);
 bool configNormalizeAddr(const char* in, char* out, size_t outLen);
-ctbridge::TargetConfig configTarget(const AppConfig& cfg);
+labelbuddy::TargetConfig configTarget(const AppConfig& cfg);
 
 bool configLoad();
 bool configSave();

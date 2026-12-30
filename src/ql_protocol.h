@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace ctbridge {
+namespace labelbuddy {
 
 // --------------------------------------------------------------------------
 // Brother QL media table (QL-600 / QL-800 family, 300 dpi, 720-pin head).
@@ -261,4 +261,4 @@ class QLStreamParser {
 // any zero padding).
 size_t decodePackBits(const uint8_t* src, size_t srcLen, uint8_t* dst, size_t dstLen);
 
-}  // namespace ctbridge
+}  // namespace labelbuddy

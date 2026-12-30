@@ -20,7 +20,7 @@
 
 #include "ql_protocol.h"
 
-using namespace ctbridge;
+using namespace labelbuddy;
 
 static int gChecks = 0;
 static int gFails = 0;

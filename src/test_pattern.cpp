@@ -100,7 +100,7 @@ class Canvas {
 
 }  // namespace
 
-void buildTestPattern(const ctbridge::TargetConfig& target, std::vector<uint8_t>& bitmap) {
+void buildTestPattern(const labelbuddy::TargetConfig& target, std::vector<uint8_t>& bitmap) {
   const uint8_t wb = target.printWidthMm;
   const uint16_t rows = target.labelHeightMm * 8u;
   bitmap.assign(static_cast<size_t>(wb) * rows, 0xFF);

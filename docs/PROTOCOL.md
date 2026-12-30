@@ -1,6 +1,6 @@
 # Protokollnotizen
 
-Diese Notizen dokumentieren, was `CtLabel-BT2Wifi` auf beiden Seiten erwartet. Sie sind aus der
+Diese Notizen dokumentieren, was `BambuTagger-LabelBuddy` auf beiden Seiten erwartet. Sie sind aus der
 Brother-Raster-Referenz, dem Bambuddy-QL-Treiber und den öffentlichen CT221B-Referenzen abgeleitet.
 
 ## 1. Brother QL-600 über TCP 9100

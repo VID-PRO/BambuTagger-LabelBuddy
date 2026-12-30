@@ -15,7 +15,7 @@ class BlePrinter {
   uint16_t mtu() const { return mtu_; }
 
   // Streams a TSPL setup + BITMAP + PRINT sequence to the CT221B.
-  bool printBitmap(const ctbridge::TargetConfig& cfg, uint16_t widthBytes, uint16_t rows,
+  bool printBitmap(const labelbuddy::TargetConfig& cfg, uint16_t widthBytes, uint16_t rows,
                    const uint8_t* bitmap, size_t bitmapLen);
 
   // Sends a CT221B status request; the response arrives via notifications.

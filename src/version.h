@@ -7,6 +7,6 @@
 #    include "build_version.h"
 #  endif
 #endif
-#ifndef CTBRIDGE_VERSION
-#define CTBRIDGE_VERSION "0.0.0-dev"
+#ifndef LABELBUDDY_VERSION
+#define LABELBUDDY_VERSION "0.0.0-dev"
 #endif

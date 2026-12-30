@@ -62,7 +62,7 @@ void setFailureState(const char* msg) {
 }  // namespace
 
 bool BlePrinter::begin() {
-  NimBLEDevice::init("CtLabel-BT2Wifi");
+  NimBLEDevice::init("BambuTagger-LabelBuddy");
   NimBLEDevice::setMTU(247);  // preferred ATT MTU; actual MTU is negotiated on connect
   logPrintf("BLE initialisiert (NimBLE, MTU-Wunsch 247)");
   return true;
@@ -324,13 +324,13 @@ bool BlePrinter::writeSmall(const uint8_t* data, size_t len) {
   return writeChunks(data, len);
 }
 
-bool BlePrinter::printBitmap(const ctbridge::TargetConfig& cfg, uint16_t widthBytes, uint16_t rows,
+bool BlePrinter::printBitmap(const labelbuddy::TargetConfig& cfg, uint16_t widthBytes, uint16_t rows,
                              const uint8_t* bitmap, size_t bitmapLen) {
   if (!bitmap || bitmapLen != static_cast<size_t>(widthBytes) * rows) return false;
   if (!ensureConnected()) return false;
 
-  const std::string header = ctbridge::buildTsplHeader(cfg, widthBytes, rows);
-  const std::string footer = ctbridge::buildTsplFooter();
+  const std::string header = labelbuddy::buildTsplHeader(cfg, widthBytes, rows);
+  const std::string footer = labelbuddy::buildTsplFooter();
   if (!writeChunks(reinterpret_cast<const uint8_t*>(header.data()), header.size())) return false;
   if (!writeChunks(bitmap, bitmapLen)) return false;
   if (!writeChunks(reinterpret_cast<const uint8_t*>(footer.data()), footer.size())) return false;

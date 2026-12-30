@@ -127,7 +127,7 @@ void handleStatus() {
   stateUnlock();
 
   DynamicJsonDocument doc(8192);
-  doc["fw"] = CTBRIDGE_VERSION;
+  doc["fw"] = LABELBUDDY_VERSION;
   doc["uptime"] = millis() / 1000UL;
   doc["heap"] = ESP.getFreeHeap();
   doc["minHeap"] = ESP.getMinFreeHeap();
@@ -164,7 +164,7 @@ void handleStatus() {
   b["errorText"] = printerErrorText(st);
   b["lastError"] = st.lastError;
 
-  const ctbridge::TapeSpec* tape = ctbridge::findTapeSpec(cfg.qlTape);
+  const labelbuddy::TapeSpec* tape = labelbuddy::findTapeSpec(cfg.qlTape);
   JsonObject q = doc.createNestedObject("ql");
   q["port"] = 9100;
   q["tape"] = cfg.qlTape;
@@ -200,7 +200,7 @@ void handleStatus() {
   o["latest"] = st.otaLatestVersion;
   o["status"] = st.otaStatus;
   o["releaseUrl"] = st.otaReleaseUrl;
-  o["current"] = CTBRIDGE_VERSION;
+  o["current"] = LABELBUDDY_VERSION;
 
   JsonObject c = doc.createNestedObject("config");
   c["wifiSsid"] = cfg.wifiSsid;

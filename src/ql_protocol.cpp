@@ -5,7 +5,7 @@
 
 #include <algorithm>
 
-namespace ctbridge {
+namespace labelbuddy {
 
 namespace {
 
@@ -683,4 +683,4 @@ void QLStreamParser::feedByte(uint8_t b) {
   }
 }
 
-}  // namespace ctbridge
+}  // namespace labelbuddy

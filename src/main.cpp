@@ -1,4 +1,4 @@
-// CtLabel-BT2Wifi
+// BambuTagger-LabelBuddy
 // M5Stack Atom Lite: Brother QL-600 network printer (TCP 9100) -> Clabel CT221B (BLE)
 
 #include <Adafruit_NeoPixel.h>
@@ -129,7 +129,7 @@ void setup() {
   delay(250);
   Serial.println();
   Serial.println("==============================================");
-  Serial.println(" CtLabel-BT2Wifi " CTBRIDGE_VERSION);
+  Serial.println(" BambuTagger-LabelBuddy " LABELBUDDY_VERSION);
   Serial.println(" Brother QL-600 (TCP 9100) -> CT221B (BLE)");
   Serial.println("==============================================");
 

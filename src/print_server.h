@@ -10,15 +10,15 @@
 // TCP port 9100 server that emulates a Brother QL-600 and forwards each page
 // to the CT221B over BLE. Runs in its own FreeRTOS task because BLE transfers
 // and printing block for several seconds.
-class PrintServer : public ctbridge::QLHandler {
+class PrintServer : public labelbuddy::QLHandler {
  public:
   bool begin();
 
-  // ctbridge::QLHandler
+  // labelbuddy::QLHandler
   void onInitialize() override;
   void onMode(uint8_t mode) override;
   void onStatusRequest() override;
-  void onPageBegin(const ctbridge::QLPageHeader& header) override;
+  void onPageBegin(const labelbuddy::QLPageHeader& header) override;
   void onRasterLine(const uint8_t line[90]) override;
   void onZeroLine() override;
   void onPageEnd(bool finalPage) override;
@@ -35,9 +35,9 @@ class PrintServer : public ctbridge::QLHandler {
 
   WiFiServer server_{9100, 4};
   WiFiClient client_;
-  ctbridge::QLStreamParser parser_{*this};
-  ctbridge::QLPageConverter converter_;
-  const ctbridge::TapeSpec* tape_ = nullptr;
+  labelbuddy::QLStreamParser parser_{*this};
+  labelbuddy::QLPageConverter converter_;
+  const labelbuddy::TapeSpec* tape_ = nullptr;
   bool pageOk_ = false;
   char pageError_[96] = {0};
   bool jobCounted_ = false;
