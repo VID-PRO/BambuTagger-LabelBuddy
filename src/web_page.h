@@ -233,10 +233,10 @@ select.input{
 .copy-row .addr{font-family:var(--mono);font-size:13px;padding:8px 11px;border-radius:10px;background:#0d100f;border:1px solid var(--line);color:#d9e6e1;flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
 .guide-list{display:flex;flex-direction:column;gap:13px;margin-top:4px}
 .guide-step{display:flex;gap:12px;align-items:flex-start}
-.step-num{width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:var(--mono);font-size:12.5px;font-weight:700;line-height:1;text-align:center}
-.step-num svg{display:block;width:15px;height:15px;flex:0 0 auto;margin:0}
+.guide-step .step-num{width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:var(--mono);font-size:12.5px;font-weight:700;line-height:1;text-align:center}
+.guide-step .step-num svg{display:block;width:15px;height:15px;flex:0 0 auto;margin:0}
 .guide-step strong{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
-.guide-step span{display:block;margin-top:2px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+.guide-step > div > span{display:block;margin-top:2px;font-size:12.5px;line-height:1.6;color:var(--muted)}
 .table-wrap{overflow-x:auto;margin-top:8px}
 table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
 table.tbl th{text-align:left;padding:8px 10px 8px 0;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2);border-bottom:1px solid var(--line)}
