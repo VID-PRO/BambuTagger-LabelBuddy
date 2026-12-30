@@ -51,6 +51,8 @@ struct TargetConfig {
   uint8_t speed = 3;             // TSPL SPEED (1..12)
   bool sendMediaSetup = true;    // Send SIZE/GAP/... before each label (like the Clabel app)
   uint8_t orientation = ORIENT_AUTO;  // See Orientation enum
+  uint8_t fitMode = 0;           // 0 = contain (keep aspect ratio), 1 = stretch to fill the label area
+  uint8_t marginMm = 1;          // Safety margin on all sides in mm (0..10)
 
   uint16_t outWidthDots() const { return static_cast<uint16_t>(printWidthMm) * 8u; }
   uint16_t outHeightRows() const { return labelHeightMm * 8u; }

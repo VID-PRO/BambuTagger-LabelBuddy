@@ -48,6 +48,8 @@ void configDefaults(AppConfig& c) {
   c.speed = 3;
   c.sendMediaSetup = true;
   c.orientation = ctbridge::ORIENT_AUTO;
+  c.fitMode = 0;
+  c.marginMm = 1;
 }
 
 bool configNormalizeAddr(const char* in, char* out, size_t outLen) {
@@ -110,6 +112,8 @@ bool configValidate(const AppConfig& c, char* err, size_t errLen) {
   if (c.density > 15) return fail("Druckdichte muss zwischen 0 und 15 liegen.");
   if (c.speed < 1 || c.speed > 12) return fail("Druckgeschwindigkeit muss zwischen 1 und 12 liegen.");
   if (c.orientation > 3) return fail("Ungueltige Ausrichtung.");
+  if (c.fitMode > 1) return fail("Ungueltiger Einpassungsmodus.");
+  if (c.marginMm > 5) return fail("Sicherheitsrand muss zwischen 0 und 5 mm liegen.");
   if (err && errLen) err[0] = '\0';
   return true;
 }
@@ -125,6 +129,8 @@ ctbridge::TargetConfig configTarget(const AppConfig& c) {
   t.speed = c.speed;
   t.sendMediaSetup = c.sendMediaSetup;
   t.orientation = c.orientation;
+  t.fitMode = c.fitMode;
+  t.marginMm = c.marginMm;
   return t;
 }
 
@@ -155,6 +161,8 @@ bool configLoad() {
   g_config.speed = doc["speed"] | 3;
   g_config.sendMediaSetup = doc["sendMediaSetup"] | true;
   g_config.orientation = doc["orientation"] | static_cast<int>(ctbridge::ORIENT_AUTO);
+  g_config.fitMode = doc["fitMode"] | 0;
+  g_config.marginMm = doc["marginMm"] | 1;
 
   char err[128];
   if (!configValidate(g_config, err, sizeof(err))) {
@@ -182,6 +190,8 @@ bool configSave() {
   doc["speed"] = g_config.speed;
   doc["sendMediaSetup"] = g_config.sendMediaSetup;
   doc["orientation"] = g_config.orientation;
+  doc["fitMode"] = g_config.fitMode;
+  doc["marginMm"] = g_config.marginMm;
   String out;
   serializeJson(doc, out);
   s_prefs.begin("ctbridge", false);

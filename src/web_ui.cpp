@@ -199,6 +199,8 @@ void handleStatus() {
   c["density"] = cfg.density;
   c["speed"] = cfg.speed;
   c["orientation"] = cfg.orientation;
+  c["fitMode"] = cfg.fitMode;
+  c["marginMm"] = cfg.marginMm;
   c["sendMediaSetup"] = cfg.sendMediaSetup;
   c["btName"] = cfg.btName;
   c["btAddr"] = cfg.btAddr;
@@ -298,6 +300,8 @@ void handleConfigPost() {
   if (ok && getUInt("density", v)) c.density = static_cast<uint8_t>(v); else ok = false;
   if (ok && getUInt("speed", v)) c.speed = static_cast<uint8_t>(v); else ok = false;
   if (ok && getUInt("orientation", v)) c.orientation = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("fitMode", v)) c.fitMode = static_cast<uint8_t>(v); else ok = false;
+  if (ok && getUInt("marginMm", v)) c.marginMm = static_cast<uint8_t>(v); else ok = false;
   if (ok) { ok = getBool("sendMediaSetup", c.sendMediaSetup); }
 
   if (!ok) {

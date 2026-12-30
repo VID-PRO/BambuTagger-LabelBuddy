@@ -120,8 +120,11 @@ BITMAP 0,0,<Breite in Byte>,<Höhe in Zeilen>,1,<Daten>
    * ohne Drehung: Breite `printable_dots × 8 / (300 / 25,4)`, Höhe `rasterLines × 8 / (dpiY / 25,4)`
    * mit Drehung: Breite `rasterLines × 8 / (dpiY / 25,4)`, Höhe `printable_dots × 8 / (300 / 25,4)`
    * `dpiY = 300` oder `600` bei Hochauflösung
-4. `scale = min(1, outWidth / Breite, outHeight / Höhe)` → nie vergrößern.
-5. Inhalt zentrieren, Flächenmittelung (Schwellwert 0,38) in beiden Richtungen.
+4. Nutzbare Fläche: `availW = outWidth - 2 × marginDots`, `availH = outHeight - 2 × marginDots`
+   (`marginDots = marginMm × 8`).
+   * `fitMode = 0` (Proportional): `scale = min(1, availW / Breite, availH / Höhe)` → nie vergrößern.
+   * `fitMode = 1` (Etikett füllen): Inhalt wird unabhängig in X und Y auf `availW × availH` gestreckt.
+5. Inhalt in der Zielbitmap zentrieren, Flächenmittelung (Schwellwert 0,38) in beiden Richtungen.
 6. Zielbitmap mit `0xFF` initialisieren, schwarze Punkte auf `0` löschen.
 
 ### Streaming bei 90°-Drehung

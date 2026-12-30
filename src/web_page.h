@@ -319,6 +319,23 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
             „Automatisch“ dreht solche Seiten zurück. Wird ein Etikett trotzdem 90° nach links gedreht gedruckt,
             hier <b>90° rechts</b> wählen; für unveränderte QL-Rasterdaten <b>0°</b>.</p>
         </div>
+        <div class="row c2">
+          <div class="field">
+            <label for="fitMode">Einpassung</label>
+            <select id="fitMode">
+              <option value="0">Proportional (Seitenverhältnis)</option>
+              <option value="1">Etikett füllen (Breite + Höhe)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="marginMm">Sicherheitsrand (mm)</label>
+            <input type="number" id="marginMm" min="0" max="5" step="1">
+          </div>
+        </div>
+        <p class="hint"><b>Proportional</b> passt das Motiv ohne Verzerrung ein (kleine Bänder bleiben klein).
+          <b>Etikett füllen</b> nutzt die volle nutzbare Breite und Höhe und zieht das Motiv bei Bedarf auseinander –
+          hilfreich, wenn ein nahezu quadratisches Motiv das Etikett breit ausfüllen soll. Der <b>Sicherheitsrand</b>
+          bleibt an allen Seiten frei, damit der Inhalt nicht über die Etikettenkante hinausragt.</p>
         <label class="check"><input type="checkbox" id="sendMediaSetup"><span>Medien-Setup (<code class="inline">SIZE / GAP</code>) mitsenden<small>Wie in der Clabel-App. Bei Vorschub- oder Stauproblemen ausschalten: dann nutzt der CT221B seine zuletzt kalibrierte Etikettenlänge (Doppelklick auf die Powertaste kalibriert neu).</small></span></label>
         </div>
 
@@ -420,6 +437,8 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
     $('density').value = c.density;
     $('speed').value = c.speed;
     $('orientation').value = String(c.orientation === undefined ? 0 : c.orientation);
+    $('fitMode').value = String(c.fitMode === undefined ? 0 : c.fitMode);
+    $('marginMm').value = (c.marginMm === undefined ? 1 : c.marginMm);
     $('sendMediaSetup').checked = !!c.sendMediaSetup;
     $('btName').value = c.btName || '';
     $('btAddr').value = c.btAddr || '';
@@ -534,6 +553,8 @@ footer{margin-top:22px;color:#68788d;font-size:12px;line-height:1.6;text-align:c
       density: Number($('density').value),
       speed: Number($('speed').value),
       orientation: Number($('orientation').value),
+      fitMode: Number($('fitMode').value),
+      marginMm: Number($('marginMm').value),
       sendMediaSetup: $('sendMediaSetup').checked,
       btName: $('btName').value.trim(),
       btAddr: $('btAddr').value.trim()

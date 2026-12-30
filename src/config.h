@@ -24,6 +24,8 @@ struct AppConfig {
   uint8_t speed;            // 1..12
   bool sendMediaSetup;      // Send SIZE/GAP/DIRECTION/... (Clabel app style) or only DENSITY/SPEED/CLS
   uint8_t orientation;      // 0 = Auto (BambuTagger), 1 = 0 deg, 2 = 90 deg CW, 3 = 90 deg CCW
+  uint8_t fitMode;          // 0 = contain (aspect ratio), 1 = fill/stretch the usable label area
+  uint8_t marginMm;         // Safety margin on all sides in mm (0..5)
 };
 
 extern AppConfig g_config;

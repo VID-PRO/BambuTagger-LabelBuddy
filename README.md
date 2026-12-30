@@ -15,7 +15,7 @@ QL-600 mit dem in der Weboberfläche gewählten Band.
 
 **Projektstatus:** Auf einem M5Stack Atom Lite mit einem CT221B-R2RF verifiziert (BLE-Verbindung mit MTU 240 / 237 Byte
 Nutzlast, eingebautes Testetikett sowie QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band aus BambuTagger/Bambuddy).
-Die Host-Unit-Tests des Protokollkerns laufen mit 364 Prüfungen fehlerfrei.
+Die Host-Unit-Tests des Protokollkerns laufen mit 408 Prüfungen fehlerfrei.
 
 ---
 
@@ -32,6 +32,7 @@ Die Host-Unit-Tests des Protokollkerns laufen mit 364 Prüfungen fehlerfrei.
 | **Mehrseitige Aufträge** | Jede Seite wird einzeln gedruckt und mit einem „Printing completed“-Status bestätigt |
 | **Weboberfläche** | BambuTagger-Logo und Favicon, Einrichtung in getrennten Karten (WLAN, QL-Band, CT221B-Etikett, Bluetooth), Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, BLE neu verbinden/vergessen |
 | **Ausrichtung** | Automatische Korrektur des 90°-Links-Drehs von BambuTagger/Bambuddy sowie manuell 0°, 90° rechts, 90° links |
+| **Einpassung** | Proportional (Seitenverhältnis, kein Hochskalieren) oder **Etikett füllen** (nutzt die volle nutzbare Breite und Höhe), mit einstellbarem Sicherheitsrand (0–5 mm) |
 | **Netzwerk** | mDNS (`ctlabel-bt2wifi.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
 | **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
 
@@ -90,9 +91,25 @@ Die Einstellung **Ausrichtung** in der Weboberfläche steuert die Korrektur:
 | **90° rechts** | Immer 90° im Uhrzeigersinn drehen. Richtige Wahl, wenn ein BambuTagger-/Bambuddy-Etikett trotz Automatik 90° nach links gedreht herauskommt. |
 | **90° links** | Immer 90° gegen den Uhrzeigersinn drehen (z. B. für bereits gedrehte Vorlagen). |
 
-Nach einer Drehung werden Breite und Höhe des Motivs getauscht, bevor es seitenverhältnistreu in das CT221B-Etikett
-eingepasst wird. Ein 38-mm-Auftrag mit 400 Rasterzeilen auf einem 40 × 30 mm Etikett ergibt mit **90° rechts**
-z. B. 232 × 240 Punkte (ca. 29 × 30 mm), zentriert.
+Nach einer Drehung werden Breite und Höhe des Motivs getauscht, bevor es in das CT221B-Etikett eingepasst wird.
+Ein 38-mm-Auftrag mit 400 Rasterzeilen (413 × 400 QL-Punkte = 35 × 33,9 mm) ist nahezu quadratisch. Auf einem
+40 × 30 mm Etikett kann ein proportional eingepasstes Quadrat nicht gleichzeitig die volle Breite und Höhe nutzen.
+
+### Einpassung und Sicherheitsrand
+
+* **Proportional (Seitenverhältnis):** Standard. Skaliert nie hoch, verkleinert nur so weit wie nötig und zentriert.
+  Das nahezu quadratische 38-mm-/400-Zeilen-Motiv ergibt mit 90°-Drehung ca. 29 × 30 mm – es bleibt also links und
+  rechts viel Rand.
+* **Etikett füllen (Breite + Höhe):** Skaliert X und Y unabhängig voneinander auf die nutzbare Fläche. Damit nutzt
+  dasselbe Motiv z. B. 38 × 28 mm (bei 1 mm Sicherheitsrand ringsum) und füllt das 40 × 30 mm Etikett fast vollständig.
+  Das Seitenverhältnis wird dabei bewusst gestreckt; für stark abweichende Formate ist ein passendes Template in
+  BambuTagger/Bambuddy die bessere Lösung.
+* **Sicherheitsrand (mm):** Bleibt an allen vier Seiten frei. Standard 1 mm; bei Etiketten, bei denen der untere Rand
+  beschnitten wird oder die Etikettenlänge knapp bemessen ist, 1,5–2 mm verwenden. Der CT221B-Druckbereich ist
+  standardmäßig auf 40 × 30 mm eingestellt; der Rand verhindert, dass Inhalt über die Etikettenkante hinausragt.
+
+Die Einstellung `fitMode`/`marginMm` wird mit **Speichern & neu starten** übernommen; die Ausrichtung lässt sich
+zusammen mit Einpassung und Rand in der Karte **CT221B-Etikett** ändern.
 
 ---
 
@@ -238,6 +255,8 @@ gegliedert.
 | Dichte | `8` | TSPL-`DENSITY` 0–15. Bei zu dunklem Druck oder Hitzestau niedriger (z. B. 0–4) |
 | Tempo | `3` | TSPL-`SPEED` 1–12 |
 | Ausrichtung | Automatisch | `Automatisch` (BambuTagger-Regel), `0°` (QL-Raster unverändert), `90° rechts`, `90° links` |
+| Einpassung | Proportional | `Proportional` (Seitenverhältnis, kein Hochskalieren) oder `Etikett füllen` (Breite + Höhe) |
+| Sicherheitsrand | `1 mm` | Freiraum an allen Seiten (0–5 mm), verhindert Überlauf über die Etikettenkante |
 | Medien-Setup mitsenden | an | Sendet `SIZE`, `GAP`/`BLINE`, `DIRECTION`, `REFERENCE`, `OFFSET` (wie die Clabel-App). Bei Vorschub-/Stauproblemen ausschalten |
 | Geräte-Namensfilter | `CT221B` | Teilstring, der im BLE-Gerätenamen vorkommen muss |
 | BLE-Adresse | automatisch | Wird nach dem ersten Verbinden gespeichert. Leer = bei jedem Start neu scannen |
@@ -333,7 +352,7 @@ g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cp
 cl /nologo /std:c++17 /EHsc /W3 /I src test\test_core.cpp src\ql_protocol.cpp /Fe:test_core.exe && test_core.exe
 ```
 
-Erwartete Ausgabe: `364 checks, 0 failures` (Stand dieses Projekts).
+Erwartete Ausgabe: `408 checks, 0 failures` (Stand dieses Projekts).
 
 ### Firmware bauen
 
@@ -382,6 +401,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | Vorschub stoppt mitten im Etikett / Stau | Dichte zu hoch (Hitzeschutz) → Dichte auf 0–4 senken. `SIZE/GAP`-Setup deaktivieren. |
 | Druck ist blass | Dichte erhöhen (z. B. 10–12), aber nicht über 15; frisches Thermopapier verwenden. |
 | Etikett ist 90° nach links gedreht | BambuTagger/Bambuddy hat das Querformat-Etikett vor dem Senden um 90° nach links gedreht. In der Weboberfläche unter **CT221B-Etikett → Ausrichtung** `90° rechts (im Uhrzeigersinn)` wählen (oder `Automatisch`, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist). Danach neu drucken. |
+| Motiv nutzt nicht die Etikettenbreite / ragt unten heraus | Das QL-Motiv ist oft nahezu quadratisch (z. B. 35 × 33,9 mm bei 38-mm-Band und 400 Zeilen) und wird proportional auf 29 × 30 mm eingepasst. **Einpassung → Etikett füllen** und **Sicherheitsrand 1–2 mm** wählen, damit es die nutzbare Breite/Höhe ausfüllt und innerhalb des Etiketts bleibt. Alternativ in BambuTagger/Bambuddy ein Template/Länge im passenden Seitenverhältnis (z. B. 40 × 30 mm) verwenden. |
 | Druck ist gespiegelt oder auf dem Kopf | Sollte nicht vorkommen; Testetikett prüfen. Wenn das Testetikett korrekt ist, liegt es an der QL-Ausrichtung der Software. Bitte Protokoll/Issue mit Angabe von Band und Zielgröße melden. |
 | `CT221B nicht gefunden` | CT221B muss eingeschaltet und **nicht** mit einem anderen Gerät (z. B. Handy-App) verbunden sein. Nur ein BLE-Central gleichzeitig. Filter auf `CT221B` stellen, Adresse vergessen und neu suchen. |
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |

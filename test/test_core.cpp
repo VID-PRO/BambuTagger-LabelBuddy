@@ -304,7 +304,7 @@ void testPackBits() {
 void testStreamParserAndCompressedJob() {
   const TapeSpec* tape = findTapeSpec("50");
   TargetConfig cfg;
-  cfg.rollWidthMm = 50; cfg.printWidthMm = 48; cfg.labelHeightMm = 30;
+  cfg.rollWidthMm = 50; cfg.printWidthMm = 48; cfg.labelHeightMm = 30; cfg.marginMm = 0;
   Pipeline pipe(*tape, cfg);
 
   // Top-left block + bottom bar to verify orientation later.
@@ -390,7 +390,7 @@ void testStreamParserAndCompressedJob() {
 void testTwoPagesUncompressedIntermediate() {
   const TapeSpec* tape = findTapeSpec("62x29");
   TargetConfig cfg;
-  cfg.printWidthMm = 48; cfg.labelHeightMm = 30;
+  cfg.printWidthMm = 48; cfg.labelHeightMm = 30; cfg.marginMm = 0;
   Pipeline pipe(*tape, cfg);
   PixelFn blank = [](uint16_t, uint16_t) { return false; };
 
@@ -447,7 +447,8 @@ void testFullBlackGeometryForTapes() {
     cfg.rollWidthMm = 50;
     cfg.printWidthMm = c.printWidth;
     cfg.labelHeightMm = c.labelHeight;
-    cfg.orientation = ORIENT_0;  // geometry cases below are without rotation
+    cfg.orientation = ORIENT_0;  // geometry cases below are without rotation or margins
+    cfg.marginMm = 0;
     QLPageConverter conv;
     conv.setTarget(cfg);
     std::string err;
@@ -504,22 +505,33 @@ void testOrientationModes() {
     uint8_t printW;
     uint16_t labelH;
     uint8_t orientation;
+    uint8_t fitMode;
+    uint8_t marginMm;
     uint16_t expW, expH, expX, expY;
   };
   const GeoCase cases[] = {
       // 38 mm roll, 40 mm label (>= 34.97 mm printable width): BambuTagger sends it
       // rotated 90 deg CCW, Auto turns it back clockwise.
-      {"38", 472, 40, 30, ORIENT_AUTO, 274, 240, 23, 0},
+      {"38", 472, 40, 30, ORIENT_AUTO, 0, 0, 274, 240, 23, 0},
       // 400 rows are below the 413-dot threshold: Auto leaves the raster unchanged.
-      {"38", 400, 40, 30, ORIENT_AUTO, 248, 240, 36, 0},
+      {"38", 400, 40, 30, ORIENT_AUTO, 0, 0, 248, 240, 36, 0},
       // Explicit 90 deg clockwise fixes a label that was printed rotated to the left.
-      {"38", 400, 40, 30, ORIENT_CW, 232, 240, 44, 0},
+      {"38", 400, 40, 30, ORIENT_CW, 0, 0, 232, 240, 44, 0},
       // 50 mm roll, 30 mm label (< 46.9 mm): reads across the tape, no rotation.
-      {"50", 354, 48, 30, ORIENT_AUTO, 375, 240, 4, 0},
+      {"50", 354, 48, 30, ORIENT_AUTO, 0, 0, 375, 240, 4, 0},
       // 29 x 90 mm die-cut reads along the tape: Auto rotates it clockwise.
-      {"29x90", 991, 48, 30, ORIENT_AUTO, 384, 119, 0, 60},
+      {"29x90", 991, 48, 30, ORIENT_AUTO, 0, 0, 384, 119, 0, 60},
       // Explicit counter-clockwise turn of a 50 x 30 mm label.
-      {"50", 354, 48, 30, ORIENT_CCW, 153, 240, 115, 0},
+      {"50", 354, 48, 30, ORIENT_CCW, 0, 0, 153, 240, 115, 0},
+      // Fill mode: the 90 deg-turned 38 mm job fills 40 x 28 mm inside a 40 x 30 mm
+      // label (1 mm safety margin all around), so it uses the label width and stays inside.
+      {"38", 400, 40, 30, ORIENT_CW, 1, 1, 304, 224, 8, 8},
+      // Fill mode without margin: the complete printable area.
+      {"38", 400, 40, 30, ORIENT_CW, 1, 0, 320, 240, 0, 0},
+      // Fill mode with 2 mm margin.
+      {"38", 400, 40, 30, ORIENT_CW, 1, 2, 288, 208, 16, 16},
+      // Proportional mode with a 1 mm margin: height-limited, 28 mm tall, centred.
+      {"50", 354, 48, 30, ORIENT_AUTO, 0, 1, 351, 224, 16, 8},
   };
 
   for (const GeoCase& c : cases) {
@@ -531,6 +543,8 @@ void testOrientationModes() {
     cfg.printWidthMm = c.printW;
     cfg.labelHeightMm = c.labelH;
     cfg.orientation = c.orientation;
+    cfg.fitMode = c.fitMode;
+    cfg.marginMm = c.marginMm;
     QLPageConverter conv;
     conv.setTarget(cfg);
     std::string err;
@@ -570,6 +584,7 @@ void testOrientationModes() {
     cfg.printWidthMm = 48;
     cfg.labelHeightMm = 30;
     cfg.orientation = orientation;
+    cfg.marginMm = 0;
     conv.setTarget(cfg);
     std::string err;
     CHECK(conv.beginPage(*tape, 142, false, &err));
@@ -612,6 +627,7 @@ void testHighResAndTruncatedPages() {
   TargetConfig cfg;
   cfg.printWidthMm = 48; cfg.labelHeightMm = 30;
   cfg.orientation = ORIENT_0;
+  cfg.marginMm = 0;
   QLPageConverter conv;
   conv.setTarget(cfg);
   std::string err;

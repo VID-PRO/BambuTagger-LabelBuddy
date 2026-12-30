@@ -183,20 +183,38 @@ bool QLPageConverter::beginPage(const TapeSpec& tape, uint32_t rasterLines, bool
     fitH = tape.printableDots * ctDpmm / qlDpmm;
   }
 
-  // Never upscale: small tapes keep their physical size. Large jobs are shrunk
-  // uniformly until they fit the printable CT221B label area.
-  double s = 1.0;
-  if (fitW > outW_) s = std::min(s, outW_ / fitW);
-  if (fitH > outH_) s = std::min(s, outH_ / fitH);
-  if (!(s > 0.0) || !isfinite(s)) return fail("Skalierung fehlgeschlagen");
+  // Safety margin: keeps full-height content away from the label edges, where
+  // the CT221B's gap sensor/registration can otherwise clip the last rows.
+  uint16_t marginDots = static_cast<uint16_t>(target_.marginMm) * 8u;
+  if (marginDots * 2u + 16u > outW_) marginDots = static_cast<uint16_t>((outW_ - 16u) / 2u);
+  if (marginDots * 2u + 16u > outH_) marginDots = static_cast<uint16_t>((outH_ - 16u) / 2u);
+  const uint16_t availW = static_cast<uint16_t>(outW_ - 2u * marginDots);
+  const uint16_t availH = static_cast<uint16_t>(outH_ - 2u * marginDots);
 
-  long cw = lround(fitW * s);
-  long ch = lround(fitH * s);
-  contentW_ = static_cast<uint16_t>(std::max(1L, std::min<long>(cw, outW_)));
-  contentH_ = static_cast<uint16_t>(std::max(1L, std::min<long>(ch, outH_)));
-  offsetX_ = static_cast<uint16_t>((outW_ - contentW_) / 2);
-  offsetY_ = static_cast<uint16_t>((outH_ - contentH_) / 2);
-  scale_ = static_cast<float>(s);
+  if (target_.fitMode == 1) {
+    // Fill the usable label area in both dimensions (non-uniform stretch).
+    contentW_ = availW;
+    contentH_ = availH;
+    offsetX_ = static_cast<uint16_t>((outW_ - contentW_) / 2);
+    offsetY_ = static_cast<uint16_t>((outH_ - contentH_) / 2);
+    const double sx = static_cast<double>(availW) / fitW;
+    const double sy = static_cast<double>(availH) / fitH;
+    scale_ = static_cast<float>(sx < sy ? sx : sy);
+  } else {
+    // Contain: never upscale, keep the aspect ratio, shrink only as needed.
+    double s = 1.0;
+    if (fitW > availW) s = std::min(s, availW / fitW);
+    if (fitH > availH) s = std::min(s, availH / fitH);
+    if (!(s > 0.0) || !isfinite(s)) return fail("Skalierung fehlgeschlagen");
+
+    long cw = lround(fitW * s);
+    long ch = lround(fitH * s);
+    contentW_ = static_cast<uint16_t>(std::max(1L, std::min<long>(cw, availW)));
+    contentH_ = static_cast<uint16_t>(std::max(1L, std::min<long>(ch, availH)));
+    offsetX_ = static_cast<uint16_t>((outW_ - contentW_) / 2);
+    offsetY_ = static_cast<uint16_t>((outH_ - contentH_) / 2);
+    scale_ = static_cast<float>(s);
+  }
 
   // Without rotation the incoming QL lines fill display rows; with a quarter
   // turn they fill display columns. In both cases the second axis is covered
