@@ -20,6 +20,7 @@
 namespace {
 
 WebServer s_web(80);
+uint32_t s_sketchSize = 0;
 uint32_t s_rebootAt = 0;
 char s_logBuf[6200];
 
@@ -132,7 +133,7 @@ void handleStatus() {
   doc["heap"] = ESP.getFreeHeap();
   doc["minHeap"] = ESP.getMinFreeHeap();
   doc["heapTotal"] = ESP.getHeapSize();
-  doc["sketch"] = ESP.getSketchSize();
+  doc["sketch"] = s_sketchSize;
   doc["freeSketch"] = ESP.getFreeSketchSpace();
   doc["chip"] = ESP.getChipModel();
   doc["cpuMhz"] = ESP.getCpuFreqMHz();
@@ -530,6 +531,10 @@ void handleNotFound() {
 }  // namespace
 
 void webBegin() {
+  // ESP.getSketchSize() calls esp_image_verify()/bootloader_mmap(), which is
+  // not reentrant. Cache it at boot so periodic /api/status polls cannot race
+  // with the OTA task validating the new partition.
+  s_sketchSize = ESP.getSketchSize();
   s_web.on("/", HTTP_GET, handleRoot);
   s_web.on("/favicon.ico", HTTP_GET, handleFaviconIco);
   s_web.on("/favicon.svg", HTTP_GET, handleFaviconSvg);
