@@ -233,7 +233,8 @@ select.input{
 .copy-row .addr{font-family:var(--mono);font-size:13px;padding:8px 11px;border-radius:10px;background:#0d100f;border:1px solid var(--line);color:#d9e6e1;flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
 .guide-list{display:flex;flex-direction:column;gap:13px;margin-top:4px}
 .guide-step{display:flex;gap:12px;align-items:flex-start}
-.step-num{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-size:12px;font-weight:700}
+.step-num{width:30px;height:30px;border-radius:50%;flex:0 0 30px;display:flex;align-items:center;justify-content:center;padding:0;margin:0;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-family:var(--mono);font-size:12.5px;font-weight:700;line-height:1;text-align:center}
+.step-num svg{display:block;width:15px;height:15px;flex:0 0 auto;margin:0}
 .guide-step strong{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
 .guide-step span{display:block;margin-top:2px;font-size:12.5px;line-height:1.6;color:var(--muted)}
 .table-wrap{overflow-x:auto;margin-top:8px}
@@ -734,9 +735,9 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="eyebrow">Tipps</div>
                 <div class="card-title">Ausrichtung &amp; Einpassung</div>
                 <div class="guide-list">
-                  <div class="guide-step"><span class="step-num">↻</span><div><strong>90° nach links gedreht?</strong><span>Unter Drucker → Ausrichtung <b>90° rechts</b> wählen. „Automatisch“ dreht Seiten zurück, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist.</span></div></div>
-                  <div class="guide-step"><span class="step-num">↔</span><div><strong>Motiv zu schmal?</strong><span>„Etikett füllen“ nutzt die volle nutzbare Breite und Höhe (Streckung). „Proportional“ erhält das Seitenverhältnis und wirkt meist natürlicher.</span></div></div>
-                  <div class="guide-step"><span class="step-num">▣</span><div><strong>Ragt unten etwas heraus?</strong><span>Sicherheitsrand auf 1–2 mm erhöhen; bei Stau oder Vorschubproblemen das Medien-Setup (<code>SIZE/GAP</code>) ausschalten und den CT221B per Doppelklick auf die Powertaste neu kalibrieren.</span></div></div>
+                  <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><div><strong>90° nach links gedreht?</strong><span>Unter Drucker → Ausrichtung <b>90° rechts</b> wählen. „Automatisch“ dreht Seiten zurück, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist.</span></div></div>
+                  <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span><div><strong>Motiv zu schmal?</strong><span>„Etikett füllen“ nutzt die volle nutzbare Breite und Höhe (Streckung). „Proportional“ erhält das Seitenverhältnis und wirkt meist natürlicher.</span></div></div>
+                  <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></span><div><strong>Ragt unten etwas heraus?</strong><span>Sicherheitsrand auf 1–2 mm erhöhen; bei Stau oder Vorschubproblemen das Medien-Setup (<code>SIZE/GAP</code>) ausschalten und den CT221B per Doppelklick auf die Powertaste neu kalibrieren.</span></div></div>
                 </div>
               </div>
               <div class="card">

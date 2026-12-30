@@ -91,40 +91,54 @@ void setError(char* err, size_t errLen, const char* msg) {
 }
 
 bool fetchText(const char* url, String& out, char* err, size_t errLen) {
-  bool ok = false;
-  {
-    WiFiClientSecure client;
-    client.setInsecure();  // Integrity is verified via the SHA-256 manifest below.
-    HTTPClient http;
-    http.setTimeout(20000);
-    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    http.setRedirectLimit(5);
-    http.setUserAgent(kUserAgent);
-    http.addHeader("Accept", "application/octet-stream, application/json");
-    if (!http.begin(client, url)) {
-      setError(err, errLen, "HTTPS-Verbindung konnte nicht gestartet werden");
-      return false;
+  for (int attempt = 1; attempt <= 3; ++attempt) {
+    bool retry = false;
+    {
+      WiFiClientSecure client;
+      client.setInsecure();  // Integrity is verified via the SHA-256 manifest below.
+      HTTPClient http;
+      http.setTimeout(20000);
+      http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+      http.setRedirectLimit(5);
+      http.setUserAgent(kUserAgent);
+      http.addHeader("Accept", "application/octet-stream, application/json");
+      if (!http.begin(client, url)) {
+        setError(err, errLen, "HTTPS-Verbindung konnte nicht gestartet werden");
+        retry = true;
+      } else {
+        const int code = http.GET();
+        if (code == HTTP_CODE_NOT_FOUND) {
+          setError(err, errLen, "Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)");
+        } else if (code != HTTP_CODE_OK) {
+          char msg[96];
+          snprintf(msg, sizeof(msg), "Download fehlgeschlagen (HTTP %d)", code);
+          setError(err, errLen, msg);
+          retry = (code < 0 || code >= 500 || code == 429);
+        } else if (http.getSize() > 65536) {
+          setError(err, errLen, "Serverantwort ist unerwartet gross");
+        } else {
+          out = http.getString();
+          if (out.length() > 0) {
+            http.end();
+            client.stop();
+            return true;
+          }
+          setError(err, errLen, "Serverantwort ist leer");
+          retry = true;
+        }
+        http.end();
+      }
+      // HTTPClient does not own the WiFiClient: stop() releases the mbedTLS
+      // context and buffers before the next HTTPS connection is opened.
+      client.stop();
     }
-    const int code = http.GET();
-    if (code == HTTP_CODE_NOT_FOUND) {
-      setError(err, errLen, "Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)");
-    } else if (code != HTTP_CODE_OK) {
-      char msg[96];
-      snprintf(msg, sizeof(msg), "Download fehlgeschlagen (HTTP %d)", code);
-      setError(err, errLen, msg);
-    } else if (http.getSize() > 65536) {
-      setError(err, errLen, "Serverantwort ist unerwartet gross");
-    } else {
-      out = http.getString();
-      ok = out.length() > 0;
-      if (!ok) setError(err, errLen, "Serverantwort ist leer");
+    if (!retry) return false;
+    if (attempt < 3) {
+      logPrintf("OTA: Manifest-Abruf Versuch %d fehlgeschlagen (%s), neuer Versuch...", attempt, err ? err : "");
+      vTaskDelay(pdMS_TO_TICKS(800));
     }
-    http.end();
-    // HTTPClient does not own the WiFiClient: stop() releases the mbedTLS
-    // context and buffers before the next HTTPS connection is opened.
-    client.stop();
   }
-  return ok;
+  return false;
 }
 
 // Reads firmware.json from the latest GitHub release via the stable
@@ -192,40 +206,9 @@ bool runCheck(char* err, size_t errLen) {
   return true;
 }
 
-bool runUpdate(char* err, size_t errLen) {
-  if (!fetchLatest(err, errLen)) return false;
-
-  stateLock();
-  RuntimeState& st0 = stateData();
-  st0.otaChecked = true;
-  copyText(st0.otaLatestVersion, sizeof(st0.otaLatestVersion), s_latestVersion);
-  copyText(st0.otaReleaseUrl, sizeof(st0.otaReleaseUrl), s_releaseUrl);
-  const bool alreadyCurrent = strcmp(s_latestVersion, LABELBUDDY_VERSION) == 0;
-  st0.otaUpdateAvailable = !alreadyCurrent;
-  stateUnlock();
-
-  if (alreadyCurrent) {
-    char status[160];
-    snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", LABELBUDDY_VERSION);
-    setProgress(0, status);
-    logPrintf("OTA: %s", status);
-    return true;
-  }
-
-  // The manifest download is done; release the NimBLE host and BT controller
-  // memory before opening the large firmware.bin TLS stream. BLE is restored
-  // by the reboot that follows either a successful or a failed update.
-  g_ble.shutdownForOta();
-  s_bleReleased = true;
-
-  char status[160];
-  snprintf(status, sizeof(status), "Lade firmware.bin v%s (%u kB)...", s_latestVersion,
-           static_cast<unsigned>((s_firmwareSize + 1023) / 1024));
-  setProgress(1, status);
-  logPrintf("OTA: %s (Heap %u Byte)", status, static_cast<unsigned>(ESP.getFreeHeap()));
-
-  bool ok = false;
+bool downloadOnce(const char* status, char* err, size_t errLen) {
   char detail[128] = {0};
+  bool ok = false;
   bool updateStarted = false;
   bool shaInit = false;
   mbedtls_sha256_context shaCtx;
@@ -234,7 +217,6 @@ bool runUpdate(char* err, size_t errLen) {
   {
     WiFiClientSecure client;
     client.setInsecure();
-    client.setTimeout(20);
     HTTPClient http;
     http.setTimeout(30000);
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
@@ -350,6 +332,55 @@ bool runUpdate(char* err, size_t errLen) {
     setError(err, errLen, detail[0] ? detail : "Unbekannter OTA-Fehler");
     return false;
   }
+  return true;
+}
+
+bool runUpdate(char* err, size_t errLen) {
+  if (!fetchLatest(err, errLen)) return false;
+
+  stateLock();
+  RuntimeState& st0 = stateData();
+  st0.otaChecked = true;
+  copyText(st0.otaLatestVersion, sizeof(st0.otaLatestVersion), s_latestVersion);
+  copyText(st0.otaReleaseUrl, sizeof(st0.otaReleaseUrl), s_releaseUrl);
+  const bool alreadyCurrent = strcmp(s_latestVersion, LABELBUDDY_VERSION) == 0;
+  st0.otaUpdateAvailable = !alreadyCurrent;
+  stateUnlock();
+
+  if (alreadyCurrent) {
+    char status[160];
+    snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", LABELBUDDY_VERSION);
+    setProgress(0, status);
+    logPrintf("OTA: %s", status);
+    return true;
+  }
+
+  // The manifest download is done; release the NimBLE host and BT controller
+  // memory before opening the large firmware.bin TLS stream. BLE is restored
+  // by the reboot that follows either a successful or a failed update.
+  g_ble.shutdownForOta();
+  s_bleReleased = true;
+
+  char status[160];
+  snprintf(status, sizeof(status), "Lade firmware.bin v%s (%u kB)...", s_latestVersion,
+           static_cast<unsigned>((s_firmwareSize + 1023) / 1024));
+  setProgress(1, status);
+  logPrintf("OTA: %s (Heap %u Byte)", status, static_cast<unsigned>(ESP.getFreeHeap()));
+
+  bool ok = false;
+  for (int attempt = 1; attempt <= 3; ++attempt) {
+    char derr[160] = {0};
+    if (downloadOnce(status, derr, sizeof(derr))) {
+      ok = true;
+      break;
+    }
+    setError(err, errLen, derr);
+    if (attempt < 3) {
+      logPrintf("OTA: Download Versuch %d fehlgeschlagen (%s), neuer Versuch...", attempt, derr);
+      vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+  }
+  if (!ok) return false;
 
   setProgress(99, "Pruefsumme OK - Update wird installiert...");
   if (!Update.end(true) || Update.hasError()) {
