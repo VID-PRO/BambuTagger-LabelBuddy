@@ -337,6 +337,13 @@ bool downloadOnce(const char* status, char* err, size_t errLen) {
 }
 
 bool runUpdate(char* err, size_t errLen) {
+  // Release the NimBLE host and BT controller memory before the first HTTPS
+  // request. Fetching the manifest with BLE still initialized leaves only
+  // ~24 KB free heap during the TLS handshake, which can reset the Atom Lite.
+  // BLE is restored by the reboot at the end of the update.
+  g_ble.shutdownForOta();
+  s_bleReleased = true;
+
   if (!fetchLatest(err, errLen)) return false;
 
   stateLock();
@@ -353,14 +360,12 @@ bool runUpdate(char* err, size_t errLen) {
     snprintf(status, sizeof(status), "Firmware ist aktuell (v%s)", LABELBUDDY_VERSION);
     setProgress(0, status);
     logPrintf("OTA: %s", status);
+    // BLE was already shut down for the update attempt; reboot restores it.
+    vTaskDelay(pdMS_TO_TICKS(1800));
+    Serial.flush();
+    ESP.restart();
     return true;
   }
-
-  // The manifest download is done; release the NimBLE host and BT controller
-  // memory before opening the large firmware.bin TLS stream. BLE is restored
-  // by the reboot that follows either a successful or a failed update.
-  g_ble.shutdownForOta();
-  s_bleReleased = true;
 
   char status[160];
   snprintf(status, sizeof(status), "Lade firmware.bin v%s (%u kB)...", s_latestVersion,

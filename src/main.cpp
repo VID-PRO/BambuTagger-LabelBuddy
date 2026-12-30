@@ -4,7 +4,6 @@
 #include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
 #include <WiFi.h>
-#include <esp_ota_ops.h>
 #include <math.h>
 
 #include "app_state.h"
@@ -153,19 +152,6 @@ void setup() {
   networkBegin();
   webBegin();
   g_printServer.begin();
-
-  // Confirm a freshly OTA-updated image once boot + services are up. Without this
-  // the Arduino bootloader (CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE) rolls back to
-  // the previous firmware on the next reboot.
-  {
-    const esp_partition_t* running = esp_ota_get_running_partition();
-    esp_ota_img_states_t imgState = ESP_OTA_IMG_UNDEFINED;
-    if (running && esp_ota_get_state_partition(running, &imgState) == ESP_OK &&
-        imgState == ESP_OTA_IMG_PENDING_VERIFY) {
-      const esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
-      logPrintf("OTA-Image bestaetigt: %s", esp_err_to_name(err));
-    }
-  }
 
   logPrintf("Bereit: Heap %u Bytes, QL-Band %s, CT221B-Ziel %ux%u mm", static_cast<unsigned>(ESP.getFreeHeap()),
             g_config.qlTape, g_config.printWidthMm, g_config.labelHeightMm);
