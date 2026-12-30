@@ -15,6 +15,7 @@
 #include "ble_printer.h"
 #include "config.h"
 #include "network.h"
+#include "print_server.h"
 
 namespace {
 
@@ -440,9 +441,12 @@ void otaTaskEntry(void* arg) {
   const OtaJob job = static_cast<OtaJob>(reinterpret_cast<uintptr_t>(arg));
   logPrintf("OTA: %s gestartet (installiert v%s)", job == OTA_JOB_UPDATE ? "Update" : "Update-Suche", LABELBUDDY_VERSION);
 
-  // Give the print task time to drop the BLE link; this frees enough heap for
-  // the TLS handshake and JSON documents.
-  for (int i = 0; i < 60 && g_ble.isConnected(); ++i) vTaskDelay(pdMS_TO_TICKS(50));
+  // Wait until the print task has fully disconnected BLE and parked itself.
+  // Only then is it safe to deinitialize NimBLE or to reuse the heap.
+  for (int i = 0; i < 200 && !g_printServer.otaBlePaused(); ++i) vTaskDelay(pdMS_TO_TICKS(50));
+  if (!g_printServer.otaBlePaused()) {
+    logPrintf("OTA: Warnung - BLE-Pause nicht bestaetigt, fahre fort");
+  }
 
   char err[160] = {0};
   const bool ok = (job == OTA_JOB_UPDATE) ? runUpdate(err, sizeof(err)) : runCheck(err, sizeof(err));

@@ -53,9 +53,13 @@ void PrintServer::taskLoop() {
         logPrintf("OTA laeuft - BLE-Verbindung wird voruebergehend getrennt");
         g_ble.disconnect();
       }
+      // Only signal readiness after disconnect() has fully released the client;
+      // the OTA task deinitializes NimBLE right after this flag is set.
+      otaBlePaused_ = true;
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
     }
+    otaBlePaused_ = false;
 
     handleIdleRequests();
 

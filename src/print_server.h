@@ -14,6 +14,10 @@ class PrintServer : public labelbuddy::QLHandler {
  public:
   bool begin();
 
+  // True while the print task has disconnected BLE and is parked for an OTA
+  // job. The OTA task waits for this before touching/deinitializing NimBLE.
+  bool otaBlePaused() const { return otaBlePaused_; }
+
   // labelbuddy::QLHandler
   void onInitialize() override;
   void onMode(uint8_t mode) override;
@@ -44,6 +48,7 @@ class PrintServer : public labelbuddy::QLHandler {
   uint32_t lastBleAttemptMs_ = 0;
   uint32_t bleRetryDelayMs_ = 2000;
   bool reconnectNow_ = true;
+  volatile bool otaBlePaused_ = false;
   TaskHandle_t task_ = nullptr;
 };
 
