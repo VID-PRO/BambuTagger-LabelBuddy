@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "bixolon_protocol.h"
 #include "ql_protocol.h"
 
 using namespace labelbuddy;
@@ -697,6 +698,114 @@ void testTsplHeaders() {
   CHECK(buildTsplHeader(cfg, 48, 200).find("GAP 0 mm,0 mm\r\n") != std::string::npos);
 }
 
+void testBixolonProtocol() {
+  // GS v 0 header: normal mode, 48 bytes wide, 240 rows.
+  std::vector<uint8_t> hdr = buildEscPosRasterHeader(48, 240);
+  CHECK_EQ_INT(hdr.size(), 8);
+  CHECK_EQ_INT(hdr[0], 0x1D);
+  CHECK_EQ_INT(hdr[1], 0x76);
+  CHECK_EQ_INT(hdr[2], 0x30);
+  CHECK_EQ_INT(hdr[3], 0x00);
+  CHECK_EQ_INT(hdr[4], 48);
+  CHECK_EQ_INT(hdr[5], 0);
+  CHECK_EQ_INT(hdr[6], 240);
+  CHECK_EQ_INT(hdr[7], 0);
+  std::vector<uint8_t> hdr2 = buildEscPosRasterHeader(48, 0x0123);
+  CHECK_EQ_INT(hdr2[6], 0x23);
+  CHECK_EQ_INT(hdr2[7], 0x01);
+
+  // 40 mm (320 dots = 40 bytes) centred in 384 dots => 4 bytes white each side.
+  // Source polarity: 0 = black in QL bitmap, output 1 = black in ESC/POS.
+  uint8_t src40[40];
+  memset(src40, 0xFF, sizeof(src40));  // all white
+  src40[0] = 0x7F;                     // first dot black
+  uint8_t dst[48];
+  buildEscPosRasterRow(src40, 40, dst);
+  CHECK_EQ_INT(dst[0], 0x00); CHECK_EQ_INT(dst[3], 0x00);
+  CHECK_EQ_INT(dst[4], 0x80);  // first source dot -> first dot of centred area
+  CHECK_EQ_INT(dst[5], 0x00);
+  CHECK_EQ_INT(dst[44], 0x00); CHECK_EQ_INT(dst[47], 0x00);
+
+  // Full 48-byte row is not padded and inverts every bit.
+  uint8_t src48[48];
+  memset(src48, 0xFF, sizeof(src48));
+  src48[47] = 0xFE;  // last dot black
+  buildEscPosRasterRow(src48, 48, dst);
+  CHECK_EQ_INT(dst[0], 0x00);
+  CHECK_EQ_INT(dst[46], 0x00);
+  CHECK_EQ_INT(dst[47], 0x01);
+
+  // 47 bytes (376 dots) => offset 4 dots, i.e. nibble shift into the canvas.
+  uint8_t src47[47];
+  memset(src47, 0xFF, sizeof(src47));
+  src47[0] = 0x7F;  // first dot black => canvas dot 4 => 0x08 in byte 0
+  buildEscPosRasterRow(src47, 47, dst);
+  CHECK_EQ_INT(dst[0], 0x08);
+
+  // Footer: label mode uses CR, receipt mode ESC J n (mm -> 0.125 mm dots).
+  CHECK(buildEscPosRasterFooter(0, 3) == std::vector<uint8_t>{0x0D});
+  CHECK(buildEscPosRasterFooter(1, 3) == std::vector<uint8_t>{0x0D});
+  CHECK(buildEscPosRasterFooter(2, 3) == (std::vector<uint8_t>{0x1B, 0x4A, 24}));
+  CHECK(buildEscPosRasterFooter(2, 0) == (std::vector<uint8_t>{0x1B, 0x4A, 0}));
+
+  // Mode and calibration commands (BS L L / BS L R / BS L A).
+  CHECK(buildBixolonModeCommand(0) == (std::vector<uint8_t>{0x08, 0x4C, 0x4C}));
+  CHECK(buildBixolonModeCommand(1) == (std::vector<uint8_t>{0x08, 0x4C, 0x4C}));
+  CHECK(buildBixolonModeCommand(2) == (std::vector<uint8_t>{0x08, 0x4C, 0x52}));
+  CHECK(buildBixolonCalibrateCommand() ==
+        (std::vector<uint8_t>{0x08, 0x4C, 0x4C, 0x08, 0x4C, 0x41}));
+}
+
+struct CollectSink : QLRowSink {
+  std::vector<uint8_t> rows;
+  bool emitRow(const uint8_t* row, uint16_t widthBytes) override {
+    rows.insert(rows.end(), row, row + widthBytes);
+    return true;
+  }
+};
+
+void testStreamingMatchesBuffered() {
+  const TapeSpec* tape = findTapeSpec("38");
+  TargetConfig cfg;
+  cfg.rollWidthMm = 42; cfg.printWidthMm = 40; cfg.labelHeightMm = 30; cfg.gapMm = 2;
+  cfg.mediaMode = 0; cfg.orientation = ORIENT_0; cfg.fitMode = 0; cfg.marginMm = 1;
+  CHECK(!willRotate(cfg, *tape, 354));
+  TargetConfig cfg90 = cfg; cfg90.orientation = ORIENT_CW;
+  CHECK(willRotate(cfg90, *tape, 354));
+  CHECK(!willRotate(cfg, *tape, 554));  // Auto resolves to 90 for 50mm band (tested below)
+
+  const uint32_t kLines = 354;
+  std::vector<uint8_t> raw(kLines * 90);
+  for (uint32_t y = 0; y < kLines; ++y) {
+    for (int x = 0; x < 90; ++x) {
+      const bool ink = ((x * 7 + static_cast<int>(y) * 3) % 97) < 23;
+      raw[y * 90 + x] = ink ? 0x00 : 0xFF;
+    }
+  }
+
+  QLPageConverter buffered;
+  buffered.setTarget(cfg);
+  std::string err;
+  CHECK(buffered.beginPage(*tape, kLines, false, &err));
+  for (uint32_t y = 0; y < kLines; ++y) buffered.addLine(raw.data() + y * 90);
+  ConvertStats bs = buffered.finishPage();
+  CHECK(bs.ok);
+  CHECK_EQ_INT(buffered.bitmap().size(), 40u * 240u);
+
+  CollectSink sink;
+  QLPageConverter streamed;
+  streamed.setTarget(cfg);
+  streamed.setRowSink(&sink);
+  CHECK(streamed.beginPage(*tape, kLines, false, &err));
+  CHECK(streamed.streamingActive());
+  for (uint32_t y = 0; y < kLines; ++y) streamed.addLine(raw.data() + y * 90);
+  ConvertStats ss = streamed.finishPage();
+  CHECK(ss.ok);
+  CHECK_EQ_INT(streamed.bitmap().size(), 0u);
+  CHECK_EQ_INT(sink.rows.size(), 40u * 240u);
+  CHECK(sink.rows == buffered.bitmap());
+}
+
 void testParserIgnoresNoiseAndReset() {
   const TapeSpec* tape = findTapeSpec("50");
   TargetConfig cfg;
@@ -732,6 +841,8 @@ int main() {
   testOrientationModes();
   testHighResAndTruncatedPages();
   testTsplHeaders();
+  testBixolonProtocol();
+  testStreamingMatchesBuffered();
   testParserIgnoresNoiseAndReset();
 
   printf("%d checks, %d failures\n", gChecks, gFails);

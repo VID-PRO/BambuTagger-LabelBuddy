@@ -332,7 +332,8 @@ table.tbl tr:first-child td{border-top:0}
     </a>
     <nav class="nav" aria-label="Hauptnavigation">
       <a class="nav-item" href="#/overview" data-route="overview"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Übersicht</span></a>
-      <a class="nav-item" href="#/printer" data-route="printer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span>Drucker</span></a>
+      <a class="nav-item" href="#/ql" data-route="ql"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>QL-600</span></a>
+      <a class="nav-item" href="#/printer" data-route="printer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span>Bluetooth-Drucker</span></a>
       <a class="nav-item" href="#/network" data-route="network"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.5a16 16 0 0 1 20 0"/><path d="M5.5 12a10.5 10.5 0 0 1 13 0"/><path d="M9 15.5a5 5 0 0 1 6 0"/><circle cx="12" cy="19" r="1"/></svg><span>Netzwerk</span></a>
       <a class="nav-item" href="#/firmware" data-route="firmware"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg><span>Firmware</span></a>
       <a class="nav-item" href="#/guide" data-route="guide"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h5v18H6a2 2 0 0 1-2-2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v18h5a2 2 0 0 0 2-2z"/></svg><span>Anleitung</span></a>
@@ -357,7 +358,8 @@ table.tbl tr:first-child td{border-top:0}
     </div>
     <nav class="mobile-nav" aria-label="Navigation">
       <a class="nav-item" href="#/overview" data-route="overview"><span>Übersicht</span></a>
-      <a class="nav-item" href="#/printer" data-route="printer"><span>Drucker</span></a>
+      <a class="nav-item" href="#/ql" data-route="ql"><span>QL-600</span></a>
+      <a class="nav-item" href="#/printer" data-route="printer"><span>Bluetooth-Drucker</span></a>
       <a class="nav-item" href="#/network" data-route="network"><span>Netzwerk</span></a>
       <a class="nav-item" href="#/firmware" data-route="firmware"><span>Firmware</span></a>
       <a class="nav-item" href="#/guide" data-route="guide"><span>Anleitung</span></a>
@@ -377,10 +379,10 @@ table.tbl tr:first-child td{border-top:0}
           <section class="page" id="page-overview">
             <header class="page-header">
               <div class="page-header-copy">
-                <div class="eyebrow">Übersicht · Brother QL-600 → CT221B</div>
-                <h1 class="page-title">Ein Proxy. <span class="accent">QL-600 wird CT221B.</span></h1>
-                <p class="page-lead">Der M5Stack Atom Lite nimmt Brother-QL-600-Druckdaten über WLAN auf Port 9100 entgegen,
-                  wandelt jede Seite in ein 203-dpi-Bitmap um und sendet sie per Bluetooth an deinen Clabel CT221B.</p>
+                <div class="eyebrow" id="heroEyebrow">Übersicht · QL-600-Emulation</div>
+                <h1 class="page-title">Ein Proxy. <span class="accent" id="heroTitleTarget">Aus Bluetooth Label Printer wird QL-600.</span></h1>
+                <p class="page-lead" id="heroLead">Der M5Stack Atom Lite nimmt Brother-QL-600-Druckdaten über WLAN auf Port 9100 entgegen,
+                  wandelt jede Seite in ein 203-dpi-Bitmap um und sendet sie per Bluetooth an deinen Etikettendrucker.</p>
               </div>
             </header>
 
@@ -399,9 +401,9 @@ table.tbl tr:first-child td{border-top:0}
               </div>
               <div class="facts">
                 <div class="fact"><span class="k">QL-Client</span><span class="v" id="heroClient">–</span></div>
-                <div class="fact"><span class="k">CT221B (BLE)</span><span class="v"><span id="heroBle" class="state">–</span></span></div>
+                <div class="fact"><span class="k" id="heroLinkLabel">CT221B (BLE)</span><span class="v"><span id="heroBle" class="state">–</span></span></div>
                 <div class="fact"><span class="k">Virtuelles Band</span><span class="v" id="heroTape">–</span></div>
-                <div class="fact"><span class="k">CT221B-Ziel</span><span class="v" id="heroTarget">–</span></div>
+                <div class="fact"><span class="k" id="heroTargetLabel">CT221B-Ziel</span><span class="v" id="heroTarget">–</span></div>
               </div>
               <div class="hero-actions">
                 <button type="button" id="btnTest" class="btn btn-primary"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span id="btnTestLabel">Testetikett senden</span></button>
@@ -412,7 +414,7 @@ table.tbl tr:first-child td{border-top:0}
 
             <div class="stat-grid">
               <div class="stat-tile"><div class="stat-label">Aufträge</div><div class="stat-value" id="statJobs">0</div><div class="stat-sub">Von QL-Clients</div></div>
-              <div class="stat-tile"><div class="stat-label">Etiketten</div><div class="stat-value" id="statPages">0</div><div class="stat-sub">An CT221B gedruckt</div></div>
+              <div class="stat-tile"><div class="stat-label">Etiketten</div><div class="stat-value" id="statPages">0</div><div class="stat-sub" id="statPagesSub">An CT221B gedruckt</div></div>
               <div class="stat-tile"><div class="stat-label">Fehler</div><div class="stat-value" id="statErrors">0</div><div class="stat-sub">Seit dem Start</div></div>
               <div class="stat-tile"><div class="stat-label">Laufzeit</div><div class="stat-value neutral" id="statUptime">–</div><div class="stat-sub">Seit letztem Start</div></div>
             </div>
@@ -447,13 +449,12 @@ table.tbl tr:first-child td{border-top:0}
           </section>
 
           <!-- ================= DRUCKER ================= -->
-          <section class="page hidden" id="page-printer">
+          <section class="page hidden" id="page-ql">
             <header class="page-header">
               <div class="page-header-copy">
-                <div class="eyebrow">Drucker · QL-600 &amp; CT221B</div>
-                <h1 class="page-title">Aus QL-600 wird <span class="accent">CT221B.</span></h1>
-                <p class="page-lead">Lege fest, welches Brother-Band der Proxy meldet und wie das Motiv auf dem CT221B-Etikett
-                  ausgerichtet, eingepasst und gedruckt wird.</p>
+                <div class="eyebrow">QL-600 · Emulation</div>
+                <h1 class="page-title">QL-600 im <span class="accent">Netzwerk.</span></h1>
+                <p class="page-lead">Der Atom Lite meldet sich bei BambuTagger/Bambuddy als Brother QL-600. Lege hier fest, welches virtuelle Band an die Software gemeldet wird.</p>
               </div>
             </header>
 
@@ -475,7 +476,7 @@ table.tbl tr:first-child td{border-top:0}
                   <option value="62x29">62 × 29 mm Etiketten (DK-11209)</option>
                   <option value="29x90">29 × 90 mm Etiketten (DK-11201)</option>
                 </select>
-                <p class="field-hint">Die QL-Daten werden anschließend auf das CT221B-Etikett eingepasst (max. 48 mm Druckbreite, kein Hochskalieren im proportionalen Modus).</p>
+                <p class="field-hint" id="qlHint">Die QL-Daten werden anschließend auf das Etikett des Bluetooth-Druckers eingepasst (max. 48 mm Druckbreite, kein Hochskalieren im proportionalen Modus).</p>
               </div>
               <div class="chips">
                 <span class="chip">Druckeradresse: <span id="printerAddr" class="mono">–</span></span>
@@ -485,10 +486,43 @@ table.tbl tr:first-child td{border-top:0}
             </div>
 
             <div class="card">
+              <div class="savebar">
+                <button type="button" class="btn btn-primary js-save">Speichern &amp; neu starten</button>
+                <span class="msg js-save-msg">Änderungen am virtuellen QL-600-Band werden nach einem Neustart aktiv.</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="page hidden" id="page-printer">
+            <header class="page-header">
+              <div class="page-header-copy">
+                <div class="eyebrow">Bluetooth-Drucker · Zielgerät &amp; Einpassung</div>
+                <h1 class="page-title">Bluetooth-Drucker <span class="accent">einrichten.</span></h1>
+                <p class="page-lead">Wähle Zielgerät, Zielmedium und Verbindung – CT221B per Bluetooth LE oder Bixolon SPP-R200II per Bluetooth Classic.</p>
+              </div>
+            </header>
+
+            <div class="card">
               <div class="card-head">
-                <div><div class="eyebrow">CT221B</div><div class="card-title">Zielmedium &amp; Einpassung</div>
-                  <div class="card-sub">Rollenbreite, Druckbreite, Etikettenhöhe und Ausrichtung bestimmen, wie das Bitmap an den CT221B gesendet wird.</div></div>
-                <span class="card-action badge badge-accent"><span class="badge-dot"></span>TSPL 203 dpi</span>
+                <div><div class="eyebrow">Zielgerät</div><div class="card-title">Drucker auswählen</div>
+                  <div class="card-sub">Der Atom Lite unterstützt entweder den Clabel CT221B (Bluetooth LE, TSPL) oder den Bixolon SPP-R200II (Bluetooth Classic, ESC/POS).</div></div>
+                <span class="card-action badge badge-neutral">Bluetooth</span>
+              </div>
+              <div class="field" style="max-width:520px">
+                <label class="field-label" for="printerType">Zielgerät</label>
+                <select id="printerType" class="input">
+                  <option value="0">Clabel CT221B – Bluetooth LE / TSPL</option>
+                  <option value="1">Bixolon SPP-R200II – Bluetooth Classic SPP / ESC/POS</option>
+                </select>
+                <p class="field-hint">NimBLE (CT221B) und Bluetooth Classic (Bixolon) können auf dem ESP32 nicht gleichzeitig laufen. Nach dem Umschalten startet der Atom Lite neu und initialisiert nur den gewählten Funkstack.</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div><div class="eyebrow" id="mediaCardEyebrow">CT221B</div><div class="card-title" id="mediaCardTitle">Zielmedium &amp; Einpassung</div>
+                  <div class="card-sub" id="mediaCardSub">Rollenbreite, Druckbreite, Etikettenhöhe und Ausrichtung bestimmen, wie das Bitmap an den CT221B gesendet wird.</div></div>
+                <span id="mediaBadge" class="card-action badge badge-accent"><span class="badge-dot"></span>TSPL 203 dpi</span>
               </div>
               <div class="form-grid g3">
                 <div class="field"><label class="field-label" for="rollWidthMm">Rollenbreite (mm)</label><input class="input" type="number" id="rollWidthMm" min="25" max="58" step="1"></div>
@@ -496,10 +530,10 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="field"><label class="field-label" for="labelHeightMm">Etikettenhöhe (mm)</label><input class="input" type="number" id="labelHeightMm" min="10" max="250" step="1"></div>
               </div>
               <div class="form-grid g4">
-                <div class="field"><label class="field-label" for="gapMm">Lücke (mm)</label><input class="input" type="number" id="gapMm" min="0" max="10" step="1"></div>
-                <div class="field"><label class="field-label" for="mediaMode">Medienart</label><select class="input" id="mediaMode"><option value="0">Gap-Etiketten</option><option value="1">Schwarzmarken</option><option value="2">Endlos (keine Lücke)</option></select></div>
-                <div class="field"><label class="field-label" for="density">Dichte (0–15)</label><input class="input" type="number" id="density" min="0" max="15" step="1"></div>
-                <div class="field"><label class="field-label" for="speed">Tempo (1–12)</label><input class="input" type="number" id="speed" min="1" max="12" step="1"></div>
+                <div class="field js-ct-only"><label class="field-label" for="gapMm">Lücke (mm)</label><input class="input" type="number" id="gapMm" min="0" max="10" step="1"></div>
+                <div class="field"><label class="field-label" for="mediaMode">Medienart</label><select class="input" id="mediaMode"><option value="0">Gap-Etiketten (Label-Modus)</option><option value="1">Schwarzmarken (Label-Modus)</option><option value="2">Endlos / Quittung (Receipt-Modus)</option></select></div>
+                <div class="field js-ct-only"><label class="field-label" for="density">Dichte (0–15)</label><input class="input" type="number" id="density" min="0" max="15" step="1"></div>
+                <div class="field js-ct-only"><label class="field-label" for="speed">Tempo (1–12)</label><input class="input" type="number" id="speed" min="1" max="12" step="1"></div>
               </div>
               <div class="form-grid g3">
                 <div class="field"><label class="field-label" for="orientation">Ausrichtung (QL → Etikett)</label>
@@ -520,13 +554,13 @@ table.tbl tr:first-child td{border-top:0}
                 „Automatisch“ dreht solche Seiten zurück; bei einem 90° nach links gedrehten Druck <b>90° rechts</b> wählen.
                 <b>Einpassung:</b> „Proportional“ erhält das Seitenverhältnis, „Etikett füllen“ nutzt die volle nutzbare Breite und Höhe
                 (bei nahezu quadratischen Motiven bewusst gestreckt). Der <b>Sicherheitsrand</b> bleibt an allen Seiten frei.</div>
-              <label class="check"><input type="checkbox" id="sendMediaSetup"><span>Medien-Setup (<code>SIZE / GAP</code>) mitsenden
+              <label class="check js-ct-only"><input type="checkbox" id="sendMediaSetup"><span>Medien-Setup (<code>SIZE / GAP</code>) mitsenden
                 <small>Wie in der Clabel-App. Bei Vorschub- oder Stauproblemen ausschalten: dann nutzt der CT221B seine zuletzt kalibrierte Etikettenlänge (Doppelklick auf die Powertaste kalibriert neu).</small></span></label>
             </div>
 
-            <div class="card">
+            <div class="card js-ct-only" id="ctBluetoothCard">
               <div class="card-head">
-                <div><div class="eyebrow">Bluetooth</div><div class="card-title">CT221B-Verbindung</div>
+                <div><div class="eyebrow">Bluetooth LE</div><div class="card-title">CT221B-Verbindung</div>
                   <div class="card-sub">Der Atom Lite sucht nach einem Gerät, dessen Name den Filter enthält (oder das den Clabel-BLE-Service ausstrahlt).</div></div>
                 <span id="bleCardBadge" class="card-action badge badge-muted"><span class="badge-dot"></span>–</span>
               </div>
@@ -548,10 +582,38 @@ table.tbl tr:first-child td{border-top:0}
               </div>
             </div>
 
+            <div class="card js-bixolon-only hidden" id="bixolonCard">
+              <div class="card-head">
+                <div><div class="eyebrow">Bluetooth Classic · SPP</div><div class="card-title">Bixolon SPP-R200II</div>
+                  <div class="card-sub">Der Atom Lite verbindet sich als SPP-Master mit dem Drucker. Die Bluetooth-Adresse findest du im Selbsttest des Druckers oder über die Gerätesuche.</div></div>
+                <span id="bixCardBadge" class="card-action badge badge-muted"><span class="badge-dot"></span>–</span>
+              </div>
+              <div class="kv-table" style="margin-bottom:16px">
+                <div class="kv-row"><span class="k">Status</span><span class="v"><span id="bixStatState" class="state">–</span></span></div>
+                <div class="kv-row"><span class="k">Gerät</span><span class="v mono" id="bixStatName">–</span></div>
+                <div class="kv-row"><span class="k">Adresse</span><span class="v mono" id="bixStatAddr">–</span></div>
+                <div class="kv-row"><span class="k">Modus</span><span class="v" id="bixStatMode">–</span></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label class="field-label" for="bixolonAddr">Bluetooth-Adresse</label><input class="input mono" type="text" id="bixolonAddr" maxlength="17" placeholder="aa:bb:cc:dd:ee:ff"></div>
+                <div class="field"><label class="field-label" for="bixolonPin">Pairing-PIN</label><input class="input" type="text" id="bixolonPin" maxlength="16" placeholder="0000"></div>
+                <div class="field"><label class="field-label" for="bixolonChannel">SPP-Kanal (0 = automatisch)</label><input class="input" type="number" id="bixolonChannel" min="0" max="30" step="1"></div>
+                <div class="field"><label class="field-label" for="bixolonFeedMm">Vorschub nach Bon (mm)</label><input class="input" type="number" id="bixolonFeedMm" min="0" max="31" step="1"></div>
+              </div>
+              <div class="btnrow">
+                <button type="button" id="btnBtScan" class="btn btn-outline btn-sm">Bluetooth-Geräte suchen</button>
+                <button type="button" id="btnBixReconnect" class="btn btn-outline btn-sm">Verbindung neu aufbauen</button>
+                <button type="button" id="btnBixCalibrate" class="btn btn-outline btn-sm">Label kalibrieren</button>
+                <span id="bixCalMsg" class="test-msg"></span>
+              </div>
+              <div id="btScanResults" class="chips" style="margin-top:12px"></div>
+              <div class="hint-box" style="margin-top:12px"><b>Medien:</b> Bei <b>Gap-Etiketten</b> oder <b>Schwarzmarken</b> arbeitet der SPP-R200II im Label-Modus (nach dem ersten Umschalten einmal kalibrieren – der Drucker zieht dabei 3 Etiketten ein). Bei <b>Endlos / Quittung</b> im Receipt-Modus wird das Bild als Rasterbon gedruckt und danach um die eingestellten Millimeter (Standard 3 mm) vorgeschoben. Der virtuelle QL-Bandwert bleibt davon unabhängig.</div>
+            </div>
+
             <div class="card">
               <div class="savebar">
                 <button type="button" class="btn btn-primary js-save">Speichern &amp; neu starten</button>
-                <span class="msg js-save-msg">Änderungen an Band, Etikett, Ausrichtung und Bluetooth werden nach einem Neustart aktiv.</span>
+                <span class="msg js-save-msg">Änderungen an Zielgerät, Band, Etikett, Ausrichtung und Bluetooth werden nach einem Neustart aktiv.</span>
               </div>
             </div>
           </section>
@@ -578,7 +640,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="kv-row"><span class="k">Signal</span><span class="v" id="statNetRssi">–</span></div>
                 <div class="kv-row"><span class="k">Hostname</span><span class="v mono" id="statHost">–</span></div>
                 <div class="kv-row"><span class="k">Hotspot</span><span class="v" id="statNetAp">–</span></div>
-                <div class="kv-row"><span class="k">Hostname (mDNS)</span><span class="v mono" id="statNetMdns">–</span></div>
+                <div class="kv-row"><span class="k">Hostname (DHCP)</span><span class="v mono" id="statNetMdns">–</span></div>
               </div>
             </div>
 
@@ -597,8 +659,8 @@ table.tbl tr:first-child td{border-top:0}
               <div class="form-grid">
                 <div class="field"><label class="field-label" for="wifiPass">WLAN-Passwort</label><input class="input" type="password" id="wifiPass" maxlength="64" placeholder="unverändert lassen" autocomplete="new-password">
                   <p class="field-hint">Leer lassen, um das gespeicherte Passwort zu behalten.</p></div>
-                <div class="field"><label class="field-label" for="hostname">Hostname (mDNS)</label><input class="input" type="text" id="hostname" maxlength="31" placeholder="bambutagger-labelbuddy">
-                  <p class="field-hint">Erreichbar als <code>hostname.local</code> (Kleinbuchstaben, Ziffern, Bindestrich).</p></div>
+                <div class="field"><label class="field-label" for="hostname">Hostname (DHCP/mDNS)</label><input class="input" type="text" id="hostname" maxlength="31" placeholder="bambutagger-labelbuddy">
+                  <p class="field-hint" id="hostnameHint">Erreichbar als <code>hostname.local</code> (Kleinbuchstaben, Ziffern, Bindestrich).</p></div>
               </div>
               <label class="check"><input type="checkbox" id="openNet"><span>Offenes WLAN (kein Passwort)<small>Nur aktivieren, wenn das Netzwerk tatsächlich ohne Passwort betrieben wird.</small></span></label>
               <div class="savebar" style="margin-top:18px">
@@ -646,7 +708,7 @@ table.tbl tr:first-child td{border-top:0}
                   <div class="res-head"><strong>App-Partition</strong><span id="flashText">–</span></div>
                   <div class="progress"><div class="progress-fill" id="flashBar"></div></div>
                 </div>
-                <p class="hint-box" style="margin-top:16px">Der Partitionstisch bietet zwei 1,9-MB-App-Slots für OTA-Updates.
+                <p class="hint-box" style="margin-top:16px">Der Partitionstisch bietet zwei 2,03-MB-App-Slots für OTA-Updates.
                   Während eines Updates wird der inaktive Slot beschrieben; die aktive Firmware bleibt bis zum Neustart unverändert.</p>
               </div>
             </div>
@@ -695,7 +757,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="eyebrow">Anleitung · Inbetriebnahme</div>
                 <h1 class="page-title">In drei Schritten <span class="accent">zum ersten Etikett.</span></h1>
                 <p class="page-lead">BambuTagger/Bambuddy als Brother QL-600 einrichten, Band und Etikett angleichen – und
-                  schon landen Spool-Labels auf dem CT221B.</p>
+                  schon landen Spool-Labels auf deinem Etikettendrucker.</p>
               </div>
             </header>
 
@@ -706,7 +768,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="guide-list">
                   <div class="guide-step"><span class="step-num">1</span><div><strong>Labelprinter öffnen</strong><span>Einstellungen → Filament → Label printer. Als Typ <b>Brother QL (Netzwerk)</b> wählen.</span></div></div>
                   <div class="guide-step"><span class="step-num">2</span><div><strong>Adresse eintragen</strong><span><code>bambutagger-labelbuddy.local:9100</code> oder die IP-Adresse des Atom Lite mit Port <code>9100</code>.</span></div></div>
-                  <div class="guide-step"><span class="step-num">3</span><div><strong>Modell &amp; Band wählen</strong><span>Modell <b>QL-600</b>. „Loaded tape“ muss exakt dem virtuellen Band auf der Seite <a href="#/printer" style="color:var(--accent)">Drucker</a> entsprechen.</span></div></div>
+                  <div class="guide-step"><span class="step-num">3</span><div><strong>Modell &amp; Band wählen</strong><span>Modell <b>QL-600</b>. „Loaded tape“ muss exakt dem virtuellen Band auf der Seite <a href="#/ql" style="color:var(--accent)">QL-600</a> entsprechen.</span></div></div>
                   <div class="guide-step"><span class="step-num">4</span><div><strong>Testdruck</strong><span>In BambuTagger/Bambuddy „Test print“ auslösen oder auf der <a href="#/overview" style="color:var(--accent)">Übersicht</a> ein Testetikett senden.</span></div></div>
                 </div>
               </div>
@@ -716,7 +778,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="card-title">Was passt zusammen?</div>
                 <div class="table-wrap">
                   <table class="tbl">
-                    <thead><tr><th>Virtuelles Band</th><th>BambuTagger „Loaded tape“</th><th>Ergebnis auf CT221B</th></tr></thead>
+                    <thead><tr><th>Virtuelles Band</th><th>BambuTagger „Loaded tape“</th><th>Ergebnis auf dem Etikett</th></tr></thead>
                     <tbody>
                       <tr><td>50 mm Endlos</td><td>50 mm continuous</td><td>Empfohlen; bei 30 mm Etikettenlänge fast 48 × 30 mm</td></tr>
                       <tr><td>38 mm Endlos</td><td>38 mm continuous</td><td>Mit 90° rechts und Proportional ca. 29 × 30 mm</td></tr>
@@ -725,7 +787,7 @@ table.tbl tr:first-child td{border-top:0}
                     </tbody>
                   </table>
                 </div>
-                <p class="hint-box">Meldung „The printer has … tape loaded“? Virtuelles Band auf der Seite <a href="#/printer" style="color:var(--accent)">Drucker</a>
+                <p class="hint-box">Meldung „The printer has … tape loaded“? Virtuelles Band auf der Seite <a href="#/ql" style="color:var(--accent)">QL-600</a>
                   und „Loaded tape“ in BambuTagger/Bambuddy auf denselben Wert stellen.</p>
               </div>
             </div>
@@ -735,7 +797,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="eyebrow">Tipps</div>
                 <div class="card-title">Ausrichtung &amp; Einpassung</div>
                 <div class="guide-list">
-                  <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><div><strong>90° nach links gedreht?</strong><span>Unter Drucker → Ausrichtung <b>90° rechts</b> wählen. „Automatisch“ dreht Seiten zurück, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist.</span></div></div>
+                  <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span><div><strong>90° nach links gedreht?</strong><span>Unter Bluetooth-Drucker → Ausrichtung <b>90° rechts</b> wählen. „Automatisch“ dreht Seiten zurück, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist.</span></div></div>
                   <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span><div><strong>Motiv zu schmal?</strong><span>„Etikett füllen“ nutzt die volle nutzbare Breite und Höhe (Streckung). „Proportional“ erhält das Seitenverhältnis und wirkt meist natürlicher.</span></div></div>
                   <div class="guide-step"><span class="step-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></span><div><strong>Ragt unten etwas heraus?</strong><span>Sicherheitsrand auf 1–2 mm erhöhen; bei Stau oder Vorschubproblemen das Medien-Setup (<code>SIZE/GAP</code>) ausschalten und den CT221B per Doppelklick auf die Powertaste neu kalibrieren.</span></div></div>
                 </div>
@@ -748,9 +810,9 @@ table.tbl tr:first-child td{border-top:0}
                     <thead><tr><th>LED</th><th>Bedeutung</th></tr></thead>
                     <tbody>
                       <tr><td>Blau/Violett pulsierend</td><td>Einrichtungsmodus (Access Point)</td></tr>
-                      <tr><td>Gelb blinkend</td><td>Suche nach CT221B / BLE-Verbindungsaufbau</td></tr>
+                      <tr><td>Gelb blinkend</td><td>Suche nach Drucker / Bluetooth-Verbindungsaufbau</td></tr>
                       <tr><td>Grün atmend</td><td>Verbunden und druckbereit</td></tr>
-                      <tr><td>Orange / Rot blinkend</td><td>Etikettenfehler / BLE-Fehler</td></tr>
+                      <tr><td>Orange / Rot blinkend</td><td>Etikettenfehler (CT221B) / Bluetooth-Fehler</td></tr>
                       <tr><td>Cyan / Magenta blinkend</td><td>Druckauftrag / Testdruck</td></tr>
                     </tbody>
                   </table>
@@ -784,7 +846,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="gw-link-line" aria-hidden="true"><span id="railLinkDot3" class="gw-link-dot"></span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span id="railLinkDot4" class="gw-link-dot"></span></div>
               <div class="gw-node" id="railNodePrinter">
                 <span class="gw-node-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></span>
-                <span class="gw-node-copy"><strong>CT221B</strong><span id="railPrinterSub">–</span></span>
+                <span class="gw-node-copy"><strong id="railPrinterName">CT221B</strong><span id="railPrinterSub">–</span></span>
               </div>
             </div>
             <div class="gw-status-row">
@@ -800,7 +862,7 @@ table.tbl tr:first-child td{border-top:0}
               </div>
               <div class="gw-service-row">
                 <span class="gw-service-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></span>
-                <span class="gw-service-copy"><strong>CT221B</strong><span id="railBleSub">Bluetooth LE</span></span>
+                <span class="gw-service-copy"><strong id="railServiceName">CT221B</strong><span id="railBleSub">Bluetooth LE</span></span>
                 <span id="railBleBadge" class="badge badge-neutral">–</span>
               </div>
               <div class="gw-service-row">
@@ -838,7 +900,7 @@ table.tbl tr:first-child td{border-top:0}
 (function(){
   var cfgLoaded=false, saving=false, rebooting=false, lastStatus=null;
   var otaWatch=false, otaSawBusy=false, otaReloading=false;
-  var ROUTES=['overview','printer','network','firmware','guide'];
+  var ROUTES=['overview','ql','printer','network','firmware','guide'];
   function $(id){ return document.getElementById(id); }
   function all(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
   function text(id,v){ var e=$(id); if(e) e.textContent=(v===undefined||v===null||v==='')?'–':String(v); }
@@ -862,6 +924,11 @@ table.tbl tr:first-child td{border-top:0}
   window.addEventListener('hashchange', showRoute);
 
   // ---------- form ----------
+  function applyTargetVisibility(type){
+    var bix=Number(type)===1;
+    all('.js-ct-only').forEach(function(el){ el.classList.toggle('hidden', bix); });
+    all('.js-bixolon-only').forEach(function(el){ el.classList.toggle('hidden', !bix); });
+  }
   function fillForm(c){
     if(cfgLoaded) return;
     cfgLoaded=true;
@@ -885,12 +952,19 @@ table.tbl tr:first-child td{border-top:0}
     $('sendMediaSetup').checked=!!c.sendMediaSetup;
     $('btName').value=c.btName||'';
     $('btAddr').value=c.btAddr||'';
+    $('printerType').value=String(c.printerType===undefined?0:c.printerType);
+    $('bixolonAddr').value=c.bixolonAddr||'';
+    $('bixolonPin').value=c.bixolonPin||'0000';
+    $('bixolonChannel').value=(c.bixolonChannel===undefined?0:c.bixolonChannel);
+    $('bixolonFeedMm').value=(c.bixolonFeedMm===undefined?3:c.bixolonFeedMm);
+    applyTargetVisibility($('printerType').value);
   }
 
   // ---------- rendering ----------
   function render(st){
     lastStatus=st;
     var w=st.wifi||{}, b=st.ble||{}, q=st.ql||{}, t=st.test||{}, o=st.ota||{}, c=st.config||{};
+    var pt=Number(c.printerType)===1?1:0, isBix=pt===1, tname=isBix?'Bixolon SPP-R200II':'CT221B', tshort=isBix?'Bixolon':'CT221B';
     var ip=w.sta ? w.ip : (w.ap ? w.apIp : location.hostname);
     var obusy=!!(o.busy||otaReloading);
     var ready=b.connected && b.errorText==='Bereit' && !q.client;
@@ -898,8 +972,16 @@ table.tbl tr:first-child td{border-top:0}
     var lbl=obusy?(otaReloading?'NEUSTART LÄUFT':'UPDATE LÄUFT'):(q.client?'DRUCKAUFTRAG AKTIV':(ready?'BEREIT':(b.connected?(b.errorText||'FEHLER').toUpperCase():'GETRENNT')));
     setBadge($('heroBadge'),lbl,tone); setBadge($('railBadge'),lbl,tone); setBadge($('mobileBadge'),lbl,tone);
     var sd=$('sideDot'); if(sd) sd.className='conn-dot '+(b.connected?'is-on':(b.phase===1||b.phase===2?'is-demo':'is-off'));
-    text('sideTitle', b.connected?'Bridge online':(b.phase===1||b.phase===2?'Bridge sucht CT221B':'Bridge getrennt'));
+    text('sideTitle', b.connected?'Bridge online':(b.phase===1||b.phase===2?'Bridge sucht '+tshort:'Bridge getrennt'));
     text('sideSub','v'+st.fw+' · '+ip);
+    text('heroLinkLabel', isBix?'Bixolon (SPP)':'CT221B (BLE)');
+    text('heroTargetLabel', tshort+'-Ziel');
+    text('statPagesSub', 'An '+tshort+' gedruckt');
+    text('qlHint', 'Die QL-Daten werden anschließend auf das Etikett des Bluetooth-Druckers eingepasst (max. 48 mm Druckbreite, kein Hochskalieren im proportionalen Modus).');
+    if($('hostnameHint')) $('hostnameHint').textContent = isBix ? ('DHCP-Hostname: '+(st.host||'bambutagger-labelbuddy')+' · mDNS ist im Bixolon-Modus deaktiviert (RAM).') : 'Erreichbar als hostname.local (Kleinbuchstaben, Ziffern, Bindestrich).';
+    text('mediaCardEyebrow', isBix?'Bixolon SPP-R200II':'CT221B');
+    text('mediaCardSub', isBix ? 'Rollenbreite, Druckbreite, Etikettenhöhe und Ausrichtung bestimmen, wie das Bitmap als ESC/POS-Rasterbild an den SPP-R200II gesendet wird (203 dpi, 48 mm Druckbreite).' : 'Rollenbreite, Druckbreite, Etikettenhöhe und Ausrichtung bestimmen, wie das Bitmap an den CT221B gesendet wird.');
+    if($('mediaBadge')){ $('mediaBadge').innerHTML='<span class="badge-dot"></span>'+(isBix?'ESC/POS 203 dpi':'TSPL 203 dpi'); }
 
     var ab=$('apBanner'); if(ab) ab.classList.toggle('hidden', !w.ap);
     if(w.ap){ text('apSsidTxt',w.apSsid); text('apPassTxt',w.apPass); }
@@ -907,16 +989,16 @@ table.tbl tr:first-child td{border-top:0}
     // hero
     text('heroMeta','v'+st.fw+' · '+(st.host||'bambutagger-labelbuddy')+'.local · '+ip);
     text('heroClient', q.client ? ('verbunden mit '+(q.clientIp||'Client')) : ('wartet auf Verbindung · Port '+q.port));
-    var hb=$('heroBle'); if(hb){ hb.textContent=b.connected?(b.device||'CT221B'):(b.phaseText||'getrennt'); hb.className='state '+(b.connected?'ok':(b.phase===1||b.phase===2?'busy':'err')); }
+    var hb=$('heroBle'); if(hb){ hb.textContent=b.connected?(b.device||tname):(b.phaseText||'getrennt'); hb.className='state '+(b.connected?'ok':(b.phase===1||b.phase===2?'busy':'err')); }
     text('heroTape', q.tape+' · '+q.tapeLabel);
     text('heroTarget', c.printWidthMm ? (c.printWidthMm+' × '+c.labelHeightMm+' mm') : '–');
     var nb=$('heroNotice'), nt=$('heroNoticeTitle'), nx=$('heroNoticeText');
     if(nb){
       if(obusy){ nt.textContent=otaReloading?'Neustart läuft':'Firmware-Update läuft'; nx.textContent='Der Druck ist pausiert, bis das Update abgeschlossen ist.'; nb.className='notice is-warn'; }
-      else if(!b.connected){ nt.textContent='Warte auf den CT221B'; nx.textContent=b.lastError||'Der Atom Lite sucht per Bluetooth nach dem Drucker. Sobald er verbunden ist, werden QL-600-Aufträge automatisch umgewandelt.'; nb.className='notice is-warn'; }
-      else if(q.client){ nt.textContent='Druckauftrag wird verarbeitet'; nx.textContent='Die QL-600-Daten von '+(q.clientIp||'Client')+' werden umgewandelt und an den CT221B übertragen.'; nb.className='notice'; }
-      else if(!ready){ nt.textContent='CT221B meldet: '+(b.errorText||'Fehler'); nx.textContent='Bitte Etikettenrolle, Deckel und Papierlauf prüfen.'; nb.className='notice is-warn'; }
-      else { nt.textContent='Bridge ist verbunden'; nx.textContent='Der Atom Lite nimmt Brother-QL-600-Daten auf Port '+q.port+' entgegen und sendet sie als TSPL-Bitmap an den CT221B.'; nb.className='notice'; }
+      else if(!b.connected){ nt.textContent='Warte auf den '+tname; nx.textContent=b.lastError||('Der Atom Lite sucht per Bluetooth nach dem Drucker ('+tname+'). Sobald er verbunden ist, werden QL-600-Aufträge automatisch umgewandelt.'); nb.className='notice is-warn'; }
+      else if(q.client){ nt.textContent='Druckauftrag wird verarbeitet'; nx.textContent='Die QL-600-Daten von '+(q.clientIp||'Client')+' werden umgewandelt und an den '+tname+' übertragen.'; nb.className='notice'; }
+      else if(!ready){ nt.textContent=tname+' meldet: '+(b.errorText||'Fehler'); nx.textContent='Bitte Papier, Deckel und Druckerstatus prüfen.'; nb.className='notice is-warn'; }
+      else { nt.textContent='Bridge ist verbunden'; nx.textContent='Der Atom Lite nimmt Brother-QL-600-Daten auf Port '+q.port+' entgegen und sendet sie als '+(isBix?'ESC/POS-Rasterbild':'TSPL-Bitmap')+' an den '+tname+'.'; nb.className='notice'; }
     }
 
     // overview stats + QL card
@@ -937,6 +1019,13 @@ table.tbl tr:first-child td{border-top:0}
     text('statBleBattery', (b.battery>=0?b.battery+' %':'unbekannt')+(b.ctStatusRaw>=0?' · Status 0x'+('0'+b.ctStatusRaw.toString(16).toUpperCase()).slice(-2):''));
     var sp=$('statPrinter'); if(sp){ sp.textContent=b.connected?(b.errorText||'Bereit'):(b.lastError||'nicht verbunden'); sp.className='state '+(b.connected&&b.errorText==='Bereit'?'ok':'err'); }
     setBadge($('bleCardBadge'), b.connected?'VERBUNDEN':(b.phase===1||b.phase===2?'SUCHE …':'GETRENNT'), b.connected?'accent':(b.phase===1||b.phase===2?'warning':'danger'));
+
+    // Bixolon card
+    var bxs=$('bixStatState'); if(bxs){ bxs.textContent=b.phaseText; bxs.className='state '+(b.connected?'ok':(b.phase===1||b.phase===2?'busy':'err')); }
+    text('bixStatName', b.connected?'Bixolon SPP-R200II':'–');
+    text('bixStatAddr', b.addr||c.bixolonAddr||'–');
+    text('bixStatMode', (c.mediaMode===2?'Receipt-Modus (Endlos) · Vorschub '+(c.bixolonFeedMm===undefined?3:c.bixolonFeedMm)+' mm':'Label-Modus (Gap/Schwarzmarke)'));
+    setBadge($('bixCardBadge'), b.connected?'VERBUNDEN':(b.phase===1||b.phase===2?'VERBINDE …':'GETRENNT'), b.connected?'accent':(b.phase===1||b.phase===2?'warning':'danger'));
 
     // network page
     var netReady=!!w.sta;
@@ -979,11 +1068,14 @@ table.tbl tr:first-child td{border-top:0}
     // test print + buttons
     var bt=$('btnTest'); if(bt){ bt.disabled=!!t.busy||obusy||saving||rebooting; var btl=$('btnTestLabel'); if(btl) btl.textContent=t.busy?'Testdruck läuft …':'Testetikett senden'; }
     var tm=$('statTestMsg');
-    if(tm){ if(t.busy){ tm.textContent='Testetikett wird an den CT221B gesendet …'; tm.style.color='var(--warning)'; } else if(t.message){ tm.textContent=(t.ok?'✓ ':'✗ ')+t.message; tm.style.color=t.ok?'var(--accent)':'#ff9ba6'; } else { tm.textContent=''; } }
+    if(tm){ if(t.busy){ tm.textContent='Testetikett wird an den '+tname+' gesendet …'; tm.style.color='var(--warning)'; } else if(t.message){ tm.textContent=(t.ok?'✓ ':'✗ ')+t.message; tm.style.color=t.ok?'var(--accent)':'#ff9ba6'; } else { tm.textContent=''; } }
     all('.js-save').forEach(function(btn){ btn.disabled=saving||rebooting||busyNow(o); });
     if($('btnReboot')) $('btnReboot').disabled=saving||rebooting||obusy||!!o.busy;
     if($('btnReconnect')) $('btnReconnect').disabled=saving||rebooting||obusy||!!o.busy;
     if($('btnForget')) $('btnForget').disabled=saving||rebooting||obusy||!!o.busy;
+    if($('btnBixReconnect')) $('btnBixReconnect').disabled=saving||rebooting||obusy||!!o.busy;
+    if($('btnBtScan')) $('btnBtScan').disabled=saving||rebooting||obusy||!!o.busy;
+    if($('btnBixCalibrate')) $('btnBixCalibrate').disabled=saving||rebooting||obusy||!!o.busy||!isBix||!b.connected||Number(c.mediaMode)===2;
 
     // live rail
     var bridgeAddr=w.sta ? w.ip : (w.ap ? w.apIp : '–');
@@ -993,12 +1085,13 @@ table.tbl tr:first-child td{border-top:0}
     ['railLinkDot1','railLinkDot2','railLinkDot3','railLinkDot4'].forEach(function(id,i){ var e=$(id); if(e) e.className='gw-link-dot '+((i<2||b.connected)?'is-on':''); });
     text('railClientSub', q.client ? ('verbunden · '+(q.clientIp||'Client')) : 'BambuTagger · Port '+q.port);
     text('railBridgeSub', bridgeAddr+' · '+(st.host||'bambutagger-labelbuddy')+'.local');
-    text('railPrinterSub', b.connected ? ((b.device||'CT221B')+' · '+(b.rssi||0)+' dBm') : (b.lastError||b.phaseText||'nicht verbunden'));
+    text('railPrinterName', tshort); text('railServiceName', tshort);
+    text('railPrinterSub', b.connected ? (isBix ? 'Bixolon SPP-R200II · SPP' : ((b.device||'CT221B')+' · '+(b.rssi||0)+' dBm')) : (b.lastError||b.phaseText||'nicht verbunden'));
     text('railWifiVal', w.sta ? w.ssid : (w.ap?'Hotspot-Modus':'Getrennt')); text('railWifiSub', w.sta ? ((w.rssi||0)+' dBm · '+w.ip) : (w.ap?w.apSsid:'Kein WLAN'));
     text('railQlVal', q.tape); text('railQlSub', q.tapeLabel);
     if($('railClientBadge')){ $('railClientBadge').className='badge '+(q.client?'badge-accent':'badge-neutral'); $('railClientBadge').textContent=q.client?'1 / 1':'0 / 1'; }
-    if($('railBleBadge')){ $('railBleBadge').className='badge '+(b.connected?'badge-accent':(b.phase===1||b.phase===2?'badge-warning':'badge-danger')); $('railBleBadge').textContent=b.connected?(b.battery>=0?b.battery+' %':'OK'):'–'; }
-    if($('railBleSub')) $('railBleSub').textContent=b.connected?('Bluetooth LE · MTU '+(b.mtu||'–')):'Bluetooth LE';
+    if($('railBleBadge')){ $('railBleBadge').className='badge '+(b.connected?'badge-accent':(b.phase===1||b.phase===2?'badge-warning':'badge-danger')); $('railBleBadge').textContent=b.connected?(isBix?'SPP':(b.battery>=0?b.battery+' %':'OK')):'–'; }
+    if($('railBleSub')) $('railBleSub').textContent=b.connected?(isBix?'Bluetooth Classic · SPP':('Bluetooth LE · MTU '+(b.mtu||'–'))):(isBix?'Bluetooth Classic':'Bluetooth LE');
     if($('railOtaBadge')){ $('railOtaBadge').className='badge '+(o.busy?'badge-warning':(o.available?'badge-warning':(o.checked?'badge-accent':'badge-neutral'))); $('railOtaBadge').textContent=o.busy?(o.percent?o.percent+' %':'läuft'):(o.available?'Update':(o.checked?'aktuell':'–')); }
     text('railAddr', bridgeAddr); text('railHost', (st.host||'bambutagger-labelbuddy')+'.local'); text('railFw','v'+st.fw); text('railUptime', fmtUptime(st.uptime));
     text('railTape', q.tape); text('railLast', q.lastPrintAgo>=0 ? fmtAgo(q.lastPrintAgo) : 'noch nie');
@@ -1043,7 +1136,10 @@ table.tbl tr:first-child td{border-top:0}
       labelHeightMm:Number($('labelHeightMm').value), gapMm:Number($('gapMm').value), mediaMode:Number($('mediaMode').value),
       density:Number($('density').value), speed:Number($('speed').value), orientation:Number($('orientation').value),
       fitMode:Number($('fitMode').value), marginMm:Number($('marginMm').value), sendMediaSetup:$('sendMediaSetup').checked,
-      btName:$('btName').value.trim(), btAddr:$('btAddr').value.trim()
+      btName:$('btName').value.trim(), btAddr:$('btAddr').value.trim(),
+      printerType:Number($('printerType').value), bixolonAddr:$('bixolonAddr').value.trim(),
+      bixolonPin:$('bixolonPin').value.trim(), bixolonChannel:Number($('bixolonChannel').value),
+      bixolonFeedMm:Number($('bixolonFeedMm').value)
     };
     if(!open && pass.length>0) payload.wifiPass=pass;
     all('.js-save-msg').forEach(function(m){ m.className='msg'; m.textContent='Speichere …'; });
@@ -1088,6 +1184,41 @@ table.tbl tr:first-child td{border-top:0}
     post('/api/ble/forget').then(function(){ setTimeout(refresh,300); setTimeout(refresh,2500); setTimeout(refresh,7000); })
       .catch(function(err){ alert(err.message||err); });
   });
+
+  if($('btnBixReconnect')) $('btnBixReconnect').addEventListener('click', function(){
+    var e=this; e.disabled=true;
+    post('/api/ble/reconnect').then(function(){ setTimeout(refresh,300); setTimeout(refresh,2500); setTimeout(refresh,6000); setTimeout(refresh,10000); })
+      .catch(function(err){ alert(err.message||err); e.disabled=false; });
+  });
+
+  if($('btnBixCalibrate')) $('btnBixCalibrate').addEventListener('click', function(){
+    if(!confirm('Label-Kalibrierung starten? Der Bixolon zieht dabei 3 Etiketten ein.')) return;
+    var btn=this, msg=$('bixCalMsg'); btn.disabled=true; if(msg){ msg.style.color='var(--warning)'; msg.textContent='Kalibrierung wird gesendet …'; }
+    post('/api/bixolon/calibrate').then(function(){
+      if(msg){ msg.style.color='var(--accent)'; msg.textContent='Kalibrierung gestartet – 3 Etiketten werden eingezogen.'; }
+      setTimeout(refresh,600); setTimeout(refresh,4000);
+    }).catch(function(err){ if(msg){ msg.style.color='#ff9ba6'; msg.textContent=err.message||String(err); } btn.disabled=false; });
+  });
+
+  if($('btnBtScan')) $('btnBtScan').addEventListener('click', function(){
+    var btn=this, box=$('btScanResults'); btn.disabled=true; btn.textContent='Suche läuft (ca. 6 s) …';
+    if(box) box.innerHTML='';
+    request('/api/bt/scan').then(function(txt){
+      var list=JSON.parse(txt); if(box){ box.innerHTML='';
+        if(!list.length){ var sp=document.createElement('span'); sp.className='field-hint'; sp.textContent='Keine Bluetooth-Geräte gefunden. Drucker eingeschaltet und in Reichweite?'; box.appendChild(sp); }
+        list.forEach(function(d){
+          var b=document.createElement('button'); b.type='button'; b.className='btn btn-outline btn-sm';
+          b.textContent=(d.name?d.name:'(ohne Namen)')+' · '+d.addr+' · '+d.rssi+' dBm';
+          b.addEventListener('click', function(){ if($('bixolonAddr')) $('bixolonAddr').value=d.addr; });
+          box.appendChild(b);
+        });
+      }
+      setTimeout(refresh,400);
+    }).catch(function(e){ if(box){ box.innerHTML=''; var sp=document.createElement('span'); sp.className='field-hint'; sp.style.color='#ff9ba6'; sp.textContent=e.message||String(e); box.appendChild(sp); } })
+      .finally(function(){ btn.disabled=false; btn.textContent='Bluetooth-Geräte suchen'; });
+  });
+
+  if($('printerType')) $('printerType').addEventListener('change', function(){ applyTargetVisibility(this.value); });
 
   if($('btnScan')) $('btnScan').addEventListener('click', function(){
     var btn=this, hint=$('scanHint');

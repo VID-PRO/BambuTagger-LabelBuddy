@@ -63,6 +63,9 @@ struct TargetConfig {
 std::string buildTsplHeader(const TargetConfig& cfg, uint16_t widthBytes, uint16_t rows);
 std::string buildTsplFooter();
 
+// Resolves Auto/0/90/90 to the effective rotation. Returns true for quarter turns.
+bool willRotate(const TargetConfig& target, const TapeSpec& tape, uint32_t rasterLines);
+
 // --------------------------------------------------------------------------
 // QL status block (32 bytes, starts 80 20 42).
 // --------------------------------------------------------------------------
@@ -102,19 +105,34 @@ struct ConvertStats {
   const char* error = nullptr;
 };
 
+// Optional streaming sink for non-rotated pages: receives complete 1-bpp rows
+// (0 = black, 1 = white, MSB first, widthBytes bytes per row) in output order.
+// Used by the Bixolon backend to avoid buffering the full label bitmap on the
+// memory-constrained Atom Lite.
+class QLRowSink {
+ public:
+  virtual ~QLRowSink() = default;
+  virtual bool emitRow(const uint8_t* row, uint16_t widthBytes) = 0;
+};
+
 class QLPageConverter {
  public:
   static constexpr uint16_t kMaxWidthDots = 48 * 8;  // 48 mm print head
+  static constexpr uint16_t kMaxWidthBytes = 48;
 
   QLPageConverter();
 
   void setTarget(const TargetConfig& target);
   const TargetConfig& target() const { return target_; }
+  void setRowSink(QLRowSink* sink) { rowSink_ = sink; }
+  bool streamingActive() const { return streaming_; }
 
   bool beginPage(const TapeSpec& tape, uint32_t rasterLines, bool highRes, std::string* error = nullptr);
   void addLine(const uint8_t raw[90]);
   void addZeroLine();
   ConvertStats finishPage();
+  // Frees the per-page buffers after the bitmap has been sent to the printer.
+  void releaseBuffers();
 
   bool active() const { return active_; }
   const std::vector<uint8_t>& bitmap() const { return bitmap_; }
@@ -122,11 +140,6 @@ class QLPageConverter {
   uint16_t rows() const { return target_.outHeightRows(); }
 
  private:
-  struct XSpan {
-    float a;
-    float b;
-  };
-
   void processLine(const uint8_t raw[90]);
   void finalizeCurrentSlot();
 
@@ -153,8 +166,6 @@ class QLPageConverter {
   uint16_t streamSlots_ = 0;  // contentH_ (0 deg) or contentW_ (90 deg)
   uint16_t spanDots_ = 0;     // contentW_ (0 deg) or contentH_ (90 deg)
 
-  std::vector<XSpan> xSpans_;
-  std::vector<float> hx_;
   std::vector<float> accum_;
   std::vector<float> carry_;
 
@@ -162,6 +173,11 @@ class QLPageConverter {
   double currentStart_ = 0.0;
   double currentEnd_ = 0.0;
   std::vector<uint8_t> bitmap_;
+
+  QLRowSink* rowSink_ = nullptr;
+  bool streaming_ = false;
+  bool sinkError_ = false;
+  uint16_t rowsEmitted_ = 0;
 
   static constexpr float kBlackThreshold = 0.38f;
 };

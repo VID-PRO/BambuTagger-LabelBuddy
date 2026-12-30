@@ -6,6 +6,11 @@
 #include "ql_protocol.h"
 #include "version.h"
 
+enum PrinterType : uint8_t {
+  PRINTER_CT221B = 0,          // Clabel CT221B via BLE / TSPL (NimBLE)
+  PRINTER_BIXOLON_SPP_R200II = 1,  // Bixolon SPP-R200II via Bluetooth Classic SPP / ESC/POS
+};
+
 struct AppConfig {
   char wifiSsid[33];
   char wifiPass[65];
@@ -13,6 +18,12 @@ struct AppConfig {
   char qlTape[12];   // Virtual Brother QL tape reported to the print client
   char btName[24];   // Substring matched against BLE device names (default "CT221B")
   char btAddr[20];   // Learned or manually entered BLE address "aa:bb:cc:dd:ee:ff" ("" = scan by name)
+
+  uint8_t printerType;      // PrinterType: 0 = CT221B (BLE), 1 = Bixolon SPP-R200II (SPP)
+  char bixolonAddr[20];     // Bluetooth Classic address of the SPP-R200II
+  char bixolonPin[17];      // Pairing PIN (default "0000")
+  uint8_t bixolonChannel;   // SPP channel, 0 = auto-detect via SDP
+  uint8_t bixolonFeedMm;    // Receipt mode: paper feed after each print in mm (0..31)
 
   uint8_t rollWidthMm;      // Physical CT221B roll width (TSPL SIZE width)
   uint8_t printWidthMm;     // Printable width 25..48 mm; bytes per BITMAP row

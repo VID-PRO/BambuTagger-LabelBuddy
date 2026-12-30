@@ -1,5 +1,7 @@
 #include "app_state.h"
 
+#include "version.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,7 +14,21 @@ namespace {
 SemaphoreHandle_t s_stateMutex = nullptr;
 RuntimeState s_state;
 
-constexpr size_t kLogSize = 6144;
+// Persists the last OTA check result across the short reboot that Bixolon mode
+// needs to restore Bluetooth Classic after a memory-heavy HTTPS check.
+struct OtaPersistData {
+  uint32_t magic;
+  uint8_t checked;
+  uint8_t available;
+  char installed[32];
+  char latest[32];
+  char releaseUrl[192];
+  char status[160];
+};
+constexpr uint32_t kOtaPersistMagic = 0x4C424F54UL;  // "LBOT"
+RTC_NOINIT_ATTR OtaPersistData s_otaPersist;
+
+constexpr size_t kLogSize = 2048;
 char s_logRing[kLogSize];
 size_t s_logHead = 0;
 size_t s_logLen = 0;
@@ -27,12 +43,46 @@ void copyText(char* dst, size_t dstSize, const char* src) {
 
 }  // namespace
 
+void stateOtaRestorePersist() {
+  if (s_otaPersist.magic != kOtaPersistMagic) return;
+  const bool sameVersion = strcmp(s_otaPersist.installed, LABELBUDDY_VERSION) == 0;
+  if (sameVersion) {
+    RuntimeState& st = s_state;
+    st.otaChecked = s_otaPersist.checked != 0;
+    st.otaUpdateAvailable = s_otaPersist.available != 0;
+    copyText(st.otaLatestVersion, sizeof(st.otaLatestVersion), s_otaPersist.latest);
+    copyText(st.otaReleaseUrl, sizeof(st.otaReleaseUrl), s_otaPersist.releaseUrl);
+    copyText(st.otaStatus, sizeof(st.otaStatus), s_otaPersist.status);
+    char* suffix = strstr(st.otaStatus, " - Neustart...");
+    if (suffix) *suffix = '\0';
+    if (st.otaUpdateAvailable && strcmp(st.otaLatestVersion, LABELBUDDY_VERSION) == 0) {
+      st.otaUpdateAvailable = false;
+      snprintf(st.otaStatus, sizeof(st.otaStatus), "Firmware ist aktuell (v%s)", LABELBUDDY_VERSION);
+    }
+  }
+  s_otaPersist.magic = 0;
+}
+
 void stateInit() {
   if (!s_stateMutex) s_stateMutex = xSemaphoreCreateMutex();
   s_state = RuntimeState{};
   s_logHead = 0;
   s_logLen = 0;
   memset(s_logRing, 0, sizeof(s_logRing));
+  stateOtaRestorePersist();
+}
+
+void stateOtaSavePersist() {
+  stateLock();
+  const RuntimeState& st = s_state;
+  s_otaPersist.magic = kOtaPersistMagic;
+  s_otaPersist.checked = st.otaChecked ? 1 : 0;
+  s_otaPersist.available = st.otaUpdateAvailable ? 1 : 0;
+  copyText(s_otaPersist.installed, sizeof(s_otaPersist.installed), LABELBUDDY_VERSION);
+  copyText(s_otaPersist.latest, sizeof(s_otaPersist.latest), st.otaLatestVersion);
+  copyText(s_otaPersist.releaseUrl, sizeof(s_otaPersist.releaseUrl), st.otaReleaseUrl);
+  copyText(s_otaPersist.status, sizeof(s_otaPersist.status), st.otaStatus);
+  stateUnlock();
 }
 
 void stateLock() {

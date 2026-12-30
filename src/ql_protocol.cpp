@@ -127,6 +127,15 @@ void buildQlStatus(uint8_t out[32], const TapeSpec& tape, uint8_t statusType, ui
   // bytes 23..31 stay zero
 }
 
+bool willRotate(const TargetConfig& target, const TapeSpec& tape, uint32_t rasterLines) {
+  uint8_t orient = target.orientation;
+  if (orient > ORIENT_CCW) orient = ORIENT_AUTO;
+  if (orient == ORIENT_AUTO) {
+    orient = (rasterLines >= tape.printableDots) ? ORIENT_CW : ORIENT_0;
+  }
+  return orient == ORIENT_CW || orient == ORIENT_CCW;
+}
+
 // ---------------------------------------------------------------------------
 // QLPageConverter
 // ---------------------------------------------------------------------------
@@ -168,6 +177,9 @@ bool QLPageConverter::beginPage(const TapeSpec& tape, uint32_t rasterLines, bool
   effectiveOrientation_ = orient;
   rotated90_ = (orient == ORIENT_CW || orient == ORIENT_CCW);
   reverseX_ = (orient == ORIENT_CCW);
+  streaming_ = (rowSink_ != nullptr) && !rotated90_;
+  sinkError_ = false;
+  rowsEmitted_ = 0;
 
   // Physical size of the QL image in CT221B dots (8 dots/mm = 203.2 dpi).
   const double ctDpmm = 8.0;
@@ -224,18 +236,27 @@ bool QLPageConverter::beginPage(const TapeSpec& tape, uint32_t rasterLines, bool
   dySpan_ = static_cast<double>(declaredRows_) / static_cast<double>(streamSlots_);
 
   try {
-    bitmap_.assign(static_cast<size_t>(target_.printWidthMm) * outH_, 0xFF);
-    xSpans_.resize(spanDots_);
-    hx_.assign(spanDots_, 0.0f);
+    if (streaming_) {
+      std::vector<uint8_t>().swap(bitmap_);
+    } else {
+      bitmap_.assign(static_cast<size_t>(target_.printWidthMm) * outH_, 0xFF);
+    }
     accum_.assign(spanDots_, 0.0f);
     carry_.assign(spanDots_, 0.0f);
   } catch (...) {
     return fail("Zu wenig RAM fuer das Druckbild");
   }
 
-  for (uint16_t j = 0; j < spanDots_; ++j) {
-    xSpans_[j].a = static_cast<float>(j * tape.printableDots) / static_cast<float>(spanDots_);
-    xSpans_[j].b = static_cast<float>((j + 1) * tape.printableDots) / static_cast<float>(spanDots_);
+  if (streaming_) {
+    uint8_t white[QLPageConverter::kMaxWidthBytes];
+    memset(white, 0xFF, target_.printWidthMm);
+    for (uint16_t r = 0; r < offsetY_; ++r) {
+      if (!rowSink_->emitRow(white, target_.printWidthMm)) {
+        sinkError_ = true;
+        return fail("Uebertragung an den Bixolon fehlgeschlagen");
+      }
+      ++rowsEmitted_;
+    }
   }
 
   currentSlot_ = 0;
@@ -268,24 +289,6 @@ void QLPageConverter::processLine(const uint8_t raw[90]) {
     if (bit) upright[x >> 3] |= static_cast<uint8_t>(0x80u >> (x & 7));
   }
 
-  // Area coverage along the axis that is derived from the source's x axis:
-  // display columns for 0 deg, display rows for a quarter turn (CCW reversed).
-  for (uint16_t j = 0; j < spanDots_; ++j) {
-    const float a = xSpans_[j].a;
-    const float b = xSpans_[j].b;
-    const int sx0 = static_cast<int>(floorf(a));
-    const int sx1 = static_cast<int>(ceilf(b));
-    float sum = 0.0f;
-    for (int sx = sx0; sx < sx1; ++sx) {
-      if (sx < 0 || sx >= W) continue;
-      const int px = reverseX_ ? (W - 1 - sx) : sx;
-      if (upright[px >> 3] & static_cast<uint8_t>(0x80u >> (px & 7))) {
-        sum += overlap(static_cast<float>(sx), static_cast<float>(sx + 1), a, b);
-      }
-    }
-    hx_[j] = (b > a) ? sum / (b - a) : 0.0f;
-  }
-
   // Area coverage along the streaming axis (source rows become display rows at
   // 0 deg and display columns at a quarter turn). Consecutive slots have
   // adjacent, disjoint source ranges, so one accumulator for the current slot
@@ -299,8 +302,24 @@ void QLPageConverter::processLine(const uint8_t raw[90]) {
     wNext = std::max(0.0, std::min(lineEnd, nextEnd) - std::max(lineStart, currentEnd_));
   }
 
+  // Area coverage along the axis that is derived from the source's x axis:
+  // display columns for 0 deg, display rows for a quarter turn (CCW reversed).
+  // The horizontal spans are computed on the fly, saving two buffers (~3.8 kB
+  // at 48 mm) on the Atom Lite.
   for (uint16_t j = 0; j < spanDots_; ++j) {
-    const float h = hx_[j];
+    const float a = static_cast<float>(j * tape_->printableDots) / static_cast<float>(spanDots_);
+    const float b = static_cast<float>((j + 1) * tape_->printableDots) / static_cast<float>(spanDots_);
+    const int sx0 = static_cast<int>(floorf(a));
+    const int sx1 = static_cast<int>(ceilf(b));
+    float sum = 0.0f;
+    for (int sx = sx0; sx < sx1; ++sx) {
+      if (sx < 0 || sx >= W) continue;
+      const int px = reverseX_ ? (W - 1 - sx) : sx;
+      if (upright[px >> 3] & static_cast<uint8_t>(0x80u >> (px & 7))) {
+        sum += overlap(static_cast<float>(sx), static_cast<float>(sx + 1), a, b);
+      }
+    }
+    const float h = (b > a) ? sum / (b - a) : 0.0f;
     accum_[j] += h * static_cast<float>(wCur);
     carry_[j] += h * static_cast<float>(wNext);
   }
@@ -322,6 +341,21 @@ void QLPageConverter::finalizeCurrentSlot() {
   if (currentSlot_ >= streamSlots_) return;
   const float inv = static_cast<float>(1.0 / dySpan_);
   const uint16_t widthBytes = target_.printWidthMm;
+  if (streaming_) {
+    if (sinkError_) return;
+    uint8_t row[QLPageConverter::kMaxWidthBytes];
+    memset(row, 0xFF, widthBytes);
+    for (uint16_t c = 0; c < spanDots_; ++c) {
+      const float coverage = accum_[c] * inv;
+      if (coverage < kBlackThreshold) continue;
+      const uint16_t dstCol = static_cast<uint16_t>(offsetX_ + c);
+      if (dstCol >= outW_) continue;
+      row[dstCol >> 3] &= static_cast<uint8_t>(~(0x80u >> (dstCol & 7)));
+    }
+    if (!rowSink_->emitRow(row, widthBytes)) sinkError_ = true;
+    ++rowsEmitted_;
+    return;
+  }
   for (uint16_t c = 0; c < spanDots_; ++c) {
     const float coverage = accum_[c] * inv;
     if (coverage < kBlackThreshold) continue;
@@ -372,9 +406,34 @@ ConvertStats QLPageConverter::finishPage() {
     finalizeCurrentSlot();
     ++currentSlot_;
   }
+  if (streaming_) {
+    if (!sinkError_) {
+      uint8_t white[QLPageConverter::kMaxWidthBytes];
+      memset(white, 0xFF, target_.printWidthMm);
+      while (rowsEmitted_ < outH_) {
+        if (!rowSink_->emitRow(white, target_.printWidthMm)) {
+          sinkError_ = true;
+          break;
+        }
+        ++rowsEmitted_;
+      }
+    }
+    if (sinkError_) {
+      active_ = false;
+      stats.ok = false;
+      stats.error = "Uebertragung an den Bixolon fehlgeschlagen";
+      return stats;
+    }
+  }
   active_ = false;
   stats.ok = true;
   return stats;
+}
+
+void QLPageConverter::releaseBuffers() {
+  std::vector<uint8_t>().swap(bitmap_);
+  std::vector<float>().swap(accum_);
+  std::vector<float>().swap(carry_);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,12 +1,13 @@
 // BambuTagger-LabelBuddy
 // M5Stack Atom Lite: Brother QL-600 network printer (TCP 9100) -> Clabel CT221B (BLE)
 
-#include <Adafruit_NeoPixel.h>
 #include <Arduino.h>
+#include <driver/rmt.h>
 #include <WiFi.h>
 #include <math.h>
 
 #include "app_state.h"
+#include "bixolon_printer.h"
 #include "ble_printer.h"
 #include "config.h"
 #include "network.h"
@@ -19,17 +20,66 @@ constexpr uint8_t kLedPin = 27;     // M5Stack Atom Lite SK6812
 constexpr uint8_t kButtonPin = 39;  // M5Stack Atom Lite button (active low)
 constexpr uint32_t kLongPressMs = 5000;
 
-Adafruit_NeoPixel s_led(1, kLedPin, NEO_GRB + NEO_KHZ800);
+bool s_ledReady = false;
 uint32_t s_lastLedMs = 0;
 uint32_t s_buttonDownMs = 0;
 bool s_buttonWasDown = false;
 bool s_longPressHandled = false;
 uint32_t s_lastBlinkMs = 0;
 
-void ledSet(uint8_t r, uint8_t g, uint8_t b) {
-  s_led.setPixelColor(0, s_led.Color(r, g, b));
-  s_led.show();
+// WS2812/SK6812 on GPIO27 via a persistent RMT channel. Adafruit_NeoPixel
+// installs and uninstalls the RMT driver on every show(), which churned the
+// small Bixolon-mode heap every 25 ms; this keeps the driver allocated once.
+void IRAM_ATTR ledRmtAdapter(const void* src, rmt_item32_t* dest, size_t srcSize, size_t wantedNum,
+                             size_t* translatedSize, size_t* itemNum) {
+  if (!src || !dest) {
+    *translatedSize = 0;
+    *itemNum = 0;
+    return;
+  }
+  // 40 MHz RMT clock (clk_div=2): T0H 400 ns, T0L 850 ns, T1H 800 ns, T1L 450 ns.
+  const rmt_item32_t bit0 = {{{16, 1, 34, 0}}};
+  const rmt_item32_t bit1 = {{{32, 1, 18, 0}}};
+  const uint8_t* psrc = static_cast<const uint8_t*>(src);
+  rmt_item32_t* pdest = dest;
+  size_t size = 0, num = 0;
+  while (size < srcSize && num < wantedNum) {
+    for (int i = 0; i < 8; ++i) {
+      if (*psrc & (1 << (7 - i))) pdest->val = bit1.val;
+      else pdest->val = bit0.val;
+      ++num;
+      ++pdest;
+    }
+    ++size;
+    ++psrc;
+  }
+  *translatedSize = size;
+  *itemNum = num;
 }
+
+void ledShow(uint8_t r, uint8_t g, uint8_t b) {
+  if (!s_ledReady) return;
+  // Match the previous Adafruit NeoPixel brightness (38/255), GRB order.
+  uint8_t data[3] = {static_cast<uint8_t>((g * 38) / 255), static_cast<uint8_t>((r * 38) / 255),
+                     static_cast<uint8_t>((b * 38) / 255)};
+  if (rmt_write_sample(RMT_CHANNEL_0, data, sizeof(data), true) == ESP_OK) {
+    rmt_wait_tx_done(RMT_CHANNEL_0, pdMS_TO_TICKS(20));
+  }
+}
+
+void ledBegin() {
+  rmt_config_t cfg = RMT_DEFAULT_CONFIG_TX(static_cast<gpio_num_t>(kLedPin), RMT_CHANNEL_0);
+  cfg.clk_div = 2;
+  if (rmt_config(&cfg) != ESP_OK || rmt_driver_install(RMT_CHANNEL_0, 0, 0) != ESP_OK ||
+      rmt_translator_init(RMT_CHANNEL_0, ledRmtAdapter) != ESP_OK) {
+    logPrintf("Hinweis: RGB-LED konnte nicht initialisiert werden");
+    return;
+  }
+  s_ledReady = true;
+  ledShow(0, 0, 0);
+}
+
+void ledSet(uint8_t r, uint8_t g, uint8_t b) { ledShow(r, g, b); }
 
 float breath(uint32_t periodMs) {
   const float phase = static_cast<float>(millis() % periodMs) / static_cast<float>(periodMs);
@@ -142,13 +192,14 @@ void setup() {
     logPrintf("Konfiguration geladen");
   }
 
-  s_led.begin();
-  s_led.clear();
-  s_led.setBrightness(38);
-  s_led.show();
+  ledBegin();
   pinMode(kButtonPin, INPUT_PULLUP);
 
-  g_ble.begin();
+  if (g_config.printerType == PRINTER_BIXOLON_SPP_R200II) {
+    g_bixolon.begin();
+  } else {
+    g_ble.begin();
+  }
   networkBegin();
   webBegin();
   g_printServer.begin();

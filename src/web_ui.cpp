@@ -10,8 +10,10 @@
 #include <vector>
 
 #include "app_state.h"
+#include "bixolon_printer.h"
 #include "config.h"
 #include "network.h"
+#include "print_server.h"
 #include "ota.h"
 #include "ql_protocol.h"
 #include "web_assets.h"
@@ -22,7 +24,7 @@ namespace {
 WebServer s_web(80);
 uint32_t s_sketchSize = 0;
 uint32_t s_rebootAt = 0;
-char s_logBuf[6200];
+char s_logBuf[2300];
 
 void copyText(char* dst, size_t dstSize, const char* src) {
   if (!dst || dstSize == 0) return;
@@ -66,12 +68,13 @@ void scheduleReboot(uint32_t delayMs) {
   if (s_rebootAt == 0) s_rebootAt = 1;
 }
 
-const char* blePhaseText(uint8_t phase) {
+const char* blePhaseText(uint8_t phase, uint8_t printerType) {
+  const bool bixolon = printerType == PRINTER_BIXOLON_SPP_R200II;
   switch (phase) {
     case BLE_PHASE_SCANNING:
-      return "Suche CT221B";
+      return bixolon ? "Suche Bixolon" : "Suche CT221B";
     case BLE_PHASE_CONNECTING:
-      return "Verbinde mit CT221B";
+      return bixolon ? "Verbinde mit Bixolon" : "Verbinde mit CT221B";
     case BLE_PHASE_CONNECTED:
       return "Verbunden";
     case BLE_PHASE_ERROR:
@@ -127,11 +130,12 @@ void handleStatus() {
   cfg = g_config;
   stateUnlock();
 
-  DynamicJsonDocument doc(8192);
+  DynamicJsonDocument doc(4096);
   doc["fw"] = LABELBUDDY_VERSION;
   doc["uptime"] = millis() / 1000UL;
   doc["heap"] = ESP.getFreeHeap();
   doc["minHeap"] = ESP.getMinFreeHeap();
+  doc["maxAlloc"] = ESP.getMaxAllocHeap();
   doc["heapTotal"] = ESP.getHeapSize();
   doc["sketch"] = s_sketchSize;
   doc["freeSketch"] = ESP.getFreeSketchSpace();
@@ -139,6 +143,7 @@ void handleStatus() {
   doc["cpuMhz"] = ESP.getCpuFreqMHz();
   doc["mac"] = WiFi.macAddress();
   doc["host"] = cfg.hostname;
+  doc["printerType"] = cfg.printerType;
 
   const bool sta = networkStaConnected();
   const bool ap = networkApActive();
@@ -154,7 +159,7 @@ void handleStatus() {
 
   JsonObject b = doc.createNestedObject("ble");
   b["phase"] = st.blePhase;
-  b["phaseText"] = blePhaseText(st.blePhase);
+  b["phaseText"] = blePhaseText(st.blePhase, cfg.printerType);
   b["connected"] = st.bleConnected;
   b["device"] = st.bleDevice;
   b["addr"] = st.bleAddr;
@@ -222,6 +227,11 @@ void handleStatus() {
   c["sendMediaSetup"] = cfg.sendMediaSetup;
   c["btName"] = cfg.btName;
   c["btAddr"] = cfg.btAddr;
+  c["printerType"] = cfg.printerType;
+  c["bixolonAddr"] = cfg.bixolonAddr;
+  c["bixolonPin"] = cfg.bixolonPin;
+  c["bixolonChannel"] = cfg.bixolonChannel;
+  c["bixolonFeedMm"] = cfg.bixolonFeedMm;
 
   String out;
   serializeJson(doc, out);
@@ -292,6 +302,9 @@ void handleConfigPost() {
   ok = ok && getString("qlTape", c.qlTape, sizeof(c.qlTape));
   ok = ok && getString("btName", c.btName, sizeof(c.btName));
   ok = ok && getString("btAddr", addrTmp, sizeof(addrTmp));
+  char bixAddrTmp[40] = {0};
+  ok = ok && getString("bixolonAddr", bixAddrTmp, sizeof(bixAddrTmp));
+  ok = ok && getString("bixolonPin", c.bixolonPin, sizeof(c.bixolonPin));
 
   // Password handling: empty input keeps the stored password, unless the open
   // network checkbox was ticked.
@@ -312,18 +325,23 @@ void handleConfigPost() {
   trimInPlace(c.qlTape);
   trimInPlace(c.btName);
   trimInPlace(addrTmp);
+  trimInPlace(bixAddrTmp);
+  trimInPlace(c.bixolonPin);
 
   uint32_t v = 0;
-  if (ok && getUInt("rollWidthMm", v)) c.rollWidthMm = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("printWidthMm", v)) c.printWidthMm = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("labelHeightMm", v)) c.labelHeightMm = static_cast<uint16_t>(v); else ok = false;
-  if (ok && getUInt("gapMm", v)) c.gapMm = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("mediaMode", v)) c.mediaMode = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("density", v)) c.density = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("speed", v)) c.speed = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("orientation", v)) c.orientation = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("fitMode", v)) c.fitMode = static_cast<uint8_t>(v); else ok = false;
-  if (ok && getUInt("marginMm", v)) c.marginMm = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("printerType", v)) c.printerType = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("bixolonChannel", v)) c.bixolonChannel = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("bixolonFeedMm", v)) c.bixolonFeedMm = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("rollWidthMm", v)) c.rollWidthMm = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("printWidthMm", v)) c.printWidthMm = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("labelHeightMm", v)) c.labelHeightMm = static_cast<uint16_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("gapMm", v)) c.gapMm = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("mediaMode", v)) c.mediaMode = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("density", v)) c.density = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("speed", v)) c.speed = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("orientation", v)) c.orientation = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("fitMode", v)) c.fitMode = static_cast<uint8_t>(v); else ok = false;
+  v = 0; if (ok && getUInt("marginMm", v)) c.marginMm = static_cast<uint8_t>(v); else ok = false;
   if (ok) { ok = getBool("sendMediaSetup", c.sendMediaSetup); }
 
   if (!ok) {
@@ -331,7 +349,11 @@ void handleConfigPost() {
     return;
   }
   if (!configNormalizeAddr(addrTmp, c.btAddr, sizeof(c.btAddr))) {
-    sendJsonError(400, "Bluetooth-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
+    sendJsonError(400, "CT221B-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
+    return;
+  }
+  if (!configNormalizeAddr(bixAddrTmp, c.bixolonAddr, sizeof(c.bixolonAddr))) {
+    sendJsonError(400, "Bixolon-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
     return;
   }
   char vErr[128];
@@ -347,7 +369,8 @@ void handleConfigPost() {
     sendJsonError(500, "Konfiguration konnte nicht im Flash gespeichert werden.");
     return;
   }
-  logPrintf("Konfiguration gespeichert (QL-Band %s, CT221B %ux%u mm) - Neustart", c.qlTape, c.printWidthMm,
+  logPrintf("Konfiguration gespeichert (QL-Band %s, Ziel %s, %ux%u mm) - Neustart", c.qlTape,
+            c.printerType == PRINTER_BIXOLON_SPP_R200II ? "Bixolon SPP-R200II" : "CT221B", c.printWidthMm,
             c.labelHeightMm);
   sendJsonOk();
   scheduleReboot(900);
@@ -446,6 +469,83 @@ void handleOtaUpdate() {
   }
   logPrintf("Firmware-Update ueber Weboberflaeche angefordert");
   sendJsonOk();
+}
+
+void handleBixolonCalibrate() {
+  const RuntimeState st = stateSnapshot();
+  if (g_config.printerType != PRINTER_BIXOLON_SPP_R200II) {
+    sendJsonError(409, "Label-Kalibrierung ist nur im Bixolon-Modus verfuegbar.");
+    return;
+  }
+  if (st.otaBusy || st.clientConnected || st.testBusy || st.testRequested) {
+    sendJsonError(409, "Waehrend Druck oder Update ist keine Kalibrierung moeglich.");
+    return;
+  }
+  if (g_config.mediaMode == 2) {
+    sendJsonError(409, "Kalibrierung nur im Label-Modus (Gap/Schwarzmarke), nicht bei EndlosPapier.");
+    return;
+  }
+  if (!st.bleConnected) {
+    sendJsonError(409, "Bixolon SPP-R200II ist nicht verbunden.");
+    return;
+  }
+  stateLock();
+  stateData().bixolonCalibrateRequested = true;
+  stateUnlock();
+  logPrintf("Bixolon-Label-Kalibrierung ueber Weboberflaeche angefordert");
+  sendJsonOk();
+}
+
+void handleBtScan() {
+  const RuntimeState st = stateSnapshot();
+  if (g_config.printerType != PRINTER_BIXOLON_SPP_R200II) {
+    sendJsonError(409, "Bluetooth-Classic-Suche ist nur im Bixolon-Modus verfuegbar.");
+    return;
+  }
+  if (st.otaBusy || st.clientConnected || st.testBusy || st.testRequested) {
+    sendJsonError(409, "Waehrend Druck oder Update ist keine Bluetooth-Suche moeglich.");
+    return;
+  }
+  stateLock();
+  stateData().btScanBusy = true;
+  stateUnlock();
+  logPrintf("BT-Scan: warte auf Pause des Drucker-Tasks...");
+  // Give the print task a moment to park its reconnect loop.
+  bool paused = false;
+  for (int i = 0; i < 240; ++i) {
+    if (g_printServer.otaBlePaused()) {
+      paused = true;
+      break;
+    }
+    delay(50);
+  }
+  if (!paused) {
+    stateLock();
+    stateData().btScanBusy = false;
+    stateUnlock();
+    logPrintf("BT-Scan: Drucker-Task war nicht pausiert");
+    sendJsonError(409, "Drucker-Task ist gerade besetzt - bitte kurz warten und erneut suchen.");
+    return;
+  }
+  logPrintf("BT-Scan: Suche gestartet (6 s)...");
+  std::vector<BixolonScanDevice> devices = g_bixolon.scanDevices(6);
+  stateLock();
+  stateData().btScanBusy = false;
+  stateUnlock();
+  logPrintf("BT-Scan: %u Geraete gefunden", static_cast<unsigned>(devices.size()));
+
+  DynamicJsonDocument doc(4096);
+  JsonArray arr = doc.to<JsonArray>();
+  for (const BixolonScanDevice& d : devices) {
+    JsonObject o = arr.createNestedObject();
+    o["name"] = d.name;
+    o["addr"] = d.addr;
+    o["rssi"] = d.rssi;
+  }
+  String out;
+  serializeJson(doc, out);
+  s_web.sendHeader("Cache-Control", "no-store");
+  s_web.send(200, "application/json; charset=utf-8", out);
 }
 
 void handleWifiScan() {
@@ -547,6 +647,8 @@ void webBegin() {
   s_web.on("/api/test", HTTP_POST, handleTestPrint);
   s_web.on("/api/ble/reconnect", HTTP_POST, handleBleReconnect);
   s_web.on("/api/ble/forget", HTTP_POST, handleBleForget);
+  s_web.on("/api/bixolon/calibrate", HTTP_POST, handleBixolonCalibrate);
+  s_web.on("/api/bt/scan", HTTP_GET, handleBtScan);
   s_web.on("/api/ota/check", HTTP_POST, handleOtaCheck);
   s_web.on("/api/ota/update", HTTP_POST, handleOtaUpdate);
   s_web.on("/api/scan/wifi", HTTP_GET, handleWifiScan);

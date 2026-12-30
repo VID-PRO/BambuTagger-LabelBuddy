@@ -23,6 +23,10 @@ uint32_t s_lostSinceMs = 0;
 
 void startMdns() {
   if (s_mdnsStarted) return;
+  // Bluedroid Classic + WiFi leave only ~30 KB heap on the Atom Lite; the
+  // mDNS responder needs ~6 KB, so skip it in Bixolon mode. The DHCP hostname
+  // is still announced and the web UI remains reachable via IP/hostname.
+  if (g_config.printerType == PRINTER_BIXOLON_SPP_R200II) return;
   if (!MDNS.begin(g_config.hostname)) {
     logPrintf("mDNS konnte nicht gestartet werden");
     return;
@@ -72,8 +76,10 @@ void networkBegin() {
   s_lostSinceMs = 0;
 
   if (!s_staConfigured) {
+    WiFi.setHostname(g_config.hostname);
     WiFi.mode(WIFI_AP);
     WiFi.softAP(kApSsid, kApPass);
+    WiFi.softAPsetHostname(g_config.hostname);
     delay(100);
     const IPAddress ip = WiFi.softAPIP();
     s_dns.setErrorReplyCode(DNSReplyCode::NoError);
@@ -84,8 +90,11 @@ void networkBegin() {
     return;
   }
 
-  WiFi.mode(WIFI_STA);
+  // setHostname() only updates the stored default hostname; WiFi.mode() applies
+  // it to the STA netif (and therefore to the DHCP hostname option). Set it
+  // BEFORE switching the mode, otherwise DHCP still announces "esp32-xxxxxx".
   WiFi.setHostname(g_config.hostname);
+  WiFi.mode(WIFI_STA);
   WiFi.begin(g_config.wifiSsid, g_config.wifiPass);
   logPrintf("Verbinde mit WLAN '%s'...", g_config.wifiSsid);
 
@@ -101,8 +110,8 @@ void networkBegin() {
 
   if (WiFi.status() == WL_CONNECTED) {
     s_staWasConnected = true;
-    logPrintf("WLAN verbunden: %s, IP %s, RSSI %d dBm", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str(),
-              WiFi.RSSI());
+    logPrintf("WLAN verbunden: %s, IP %s, Hostname %s, RSSI %d dBm", WiFi.SSID().c_str(),
+              WiFi.localIP().toString().c_str(), WiFi.getHostname(), WiFi.RSSI());
     startMdns();
   } else {
     logPrintf("WLAN '%s' nicht erreichbar - starte Konfigurations-AP", g_config.wifiSsid);

@@ -58,7 +58,7 @@ jobs:
 
       - name: Run host unit tests
         run: |
-          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cpp -o /tmp/test_core
+          g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cpp src/bixolon_protocol.cpp -o /tmp/test_core
           /tmp/test_core
 
       - name: Verify embedded logo/favicon assets are up to date

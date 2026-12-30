@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "app_state.h"
+#include "bixolon_printer.h"
 #include "ble_printer.h"
 #include "config.h"
 #include "network.h"
@@ -28,8 +29,8 @@ constexpr const char* kFirmwareUrl =
     "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.bin";
 constexpr const char* kReleaseUrl = "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest";
 constexpr const char* kUserAgent = "BambuTagger-LabelBuddy/" LABELBUDDY_VERSION;
-// The min_spiffs partition table provides 0x1E0000 byte app slots.
-constexpr size_t kMaxFirmwareSize = 0x1D0000;
+// partitions_labelbuddy.csv provides 0x1F0000 byte OTA app slots.
+constexpr size_t kMaxFirmwareSize = 0x1F0000;
 constexpr uint32_t kOtaTaskStack = 14336;
 constexpr uint32_t kStallTimeoutMs = 30000;
 
@@ -90,6 +91,32 @@ void lowerCopy(char* dst, size_t dstSize, const char* src) {
 
 void setError(char* err, size_t errLen, const char* msg) {
   if (err && errLen) copyText(err, errLen, msg);
+}
+
+void parseVersionNumbers(const char* v, int& major, int& minor, int& patch, bool& suffix) {
+  major = minor = patch = 0;
+  suffix = false;
+  if (!v) return;
+  int n = sscanf(v, "%d.%d.%d", &major, &minor, &patch);
+  (void)n;
+  suffix = strchr(v, '-') != nullptr || strchr(v, '+') != nullptr;
+}
+
+// True if the release version `latest` should be installed over `current`.
+// A dev/prerelease build with the same numeric version can update to the final
+// release, but an installed 1.4.0-dev must not "update" to an older 1.3.x tag.
+bool isUpdateNewer(const char* latest, const char* current) {
+  if (!latest || !current) return false;
+  if (strcmp(latest, current) == 0) return false;
+  int lmaj, lmin, lpat, cmaj, cmin, cpat;
+  bool lsuf = false, csuf = false;
+  parseVersionNumbers(latest, lmaj, lmin, lpat, lsuf);
+  parseVersionNumbers(current, cmaj, cmin, cpat, csuf);
+  if (lmaj != cmaj) return lmaj > cmaj;
+  if (lmin != cmin) return lmin > cmin;
+  if (lpat != cpat) return lpat > cpat;
+  // Same numeric version: only a non-prerelease update replaces a prerelease.
+  return csuf && !lsuf;
 }
 
 bool fetchText(const char* url, String& out, char* err, size_t errLen) {
@@ -188,7 +215,7 @@ bool fetchLatest(char* err, size_t errLen) {
 
 bool runCheck(char* err, size_t errLen) {
   if (!fetchLatest(err, errLen)) return false;
-  const bool available = strcmp(s_latestVersion, LABELBUDDY_VERSION) != 0;
+  const bool available = isUpdateNewer(s_latestVersion, LABELBUDDY_VERSION);
   char status[160];
   if (available) {
     snprintf(status, sizeof(status), "Update verfuegbar: v%s (installiert: v%s)", s_latestVersion, LABELBUDDY_VERSION);
@@ -338,11 +365,15 @@ bool downloadOnce(const char* status, char* err, size_t errLen) {
 }
 
 bool runUpdate(char* err, size_t errLen) {
-  // Release the NimBLE host and BT controller memory before the first HTTPS
-  // request. Fetching the manifest with BLE still initialized leaves only
-  // ~24 KB free heap during the TLS handshake, which can reset the Atom Lite.
-  // BLE is restored by the reboot at the end of the update.
-  g_ble.shutdownForOta();
+  // Release the active Bluetooth stack (NimBLE or Bluedroid Classic) and BT
+  // controller memory before the first HTTPS request. Keeping Bluetooth
+  // initialized during the TLS handshake leaves too little free heap and can
+  // reset the Atom Lite. Bluetooth is restored by the reboot at update end.
+  if (g_config.printerType == PRINTER_BIXOLON_SPP_R200II) {
+    g_bixolon.shutdownForOta();
+  } else {
+    g_ble.shutdownForOta();
+  }
   s_bleReleased = true;
 
   if (!fetchLatest(err, errLen)) return false;
@@ -352,7 +383,7 @@ bool runUpdate(char* err, size_t errLen) {
   st0.otaChecked = true;
   copyText(st0.otaLatestVersion, sizeof(st0.otaLatestVersion), s_latestVersion);
   copyText(st0.otaReleaseUrl, sizeof(st0.otaReleaseUrl), s_releaseUrl);
-  const bool alreadyCurrent = strcmp(s_latestVersion, LABELBUDDY_VERSION) == 0;
+  const bool alreadyCurrent = !isUpdateNewer(s_latestVersion, LABELBUDDY_VERSION);
   st0.otaUpdateAvailable = !alreadyCurrent;
   stateUnlock();
 
@@ -448,6 +479,15 @@ void otaTaskEntry(void* arg) {
     logPrintf("OTA: Warnung - BLE-Pause nicht bestaetigt, fahre fort");
   }
 
+  const bool bixolonCheck = (job == OTA_JOB_CHECK && g_config.printerType == PRINTER_BIXOLON_SPP_R200II);
+  if (bixolonCheck) {
+    // The Bixolon/Bluedroid Classic stack leaves too little heap for a TLS
+    // manifest request. Release it for the check and reboot afterwards to
+    // restore Bluetooth; the check result is kept in RTC memory.
+    g_bixolon.shutdownForOta();
+    s_bleReleased = true;
+  }
+
   char err[160] = {0};
   const bool ok = (job == OTA_JOB_UPDATE) ? runUpdate(err, sizeof(err)) : runCheck(err, sizeof(err));
   if (!ok) {
@@ -462,16 +502,24 @@ void otaTaskEntry(void* arg) {
     if (job == OTA_JOB_CHECK) st.otaChecked = true;
     stateUnlock();
     logPrintf("OTA fehlgeschlagen: %s", reason);
+    if (bixolonCheck) stateOtaSavePersist();
     if (s_bleReleased) {
-      // BLE memory was returned to the heap; a reboot restores the BT stack.
+      // Bluetooth memory was returned to the heap; a reboot restores the stack.
       vTaskDelay(pdMS_TO_TICKS(2000));
       Serial.flush();
       ESP.restart();
     }
   } else {
     stateLock();
-    stateData().otaBusy = false;
+    stateData().otaBusy = bixolonCheck;
     stateUnlock();
+    if (bixolonCheck) {
+      stateOtaSavePersist();
+      vTaskDelay(pdMS_TO_TICKS(1800));
+      Serial.flush();
+      ESP.restart();
+      return;
+    }
   }
   vTaskDelete(nullptr);
 }
@@ -493,6 +541,30 @@ bool startJob(OtaJob job) {
     copyText(stateData().otaStatus, sizeof(stateData().otaStatus), "Update wird vorbereitet...");
   }
   stateUnlock();
+
+  // In Bixolon mode the Bluedroid Classic stack leaves only ~20 KB free heap.
+  // The OTA task stack alone needs 14 KB, so park the print task, shut down
+  // Bluetooth and release its memory BEFORE creating the OTA task. This also
+  // gives the manifest TLS handshake plenty of headroom.
+  if (g_config.printerType == PRINTER_BIXOLON_SPP_R200II) {
+    bool paused = false;
+    for (int i = 0; i < 240; ++i) {
+      if (g_printServer.otaBlePaused()) {
+        paused = true;
+        break;
+      }
+      vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    if (!paused) {
+      stateLock();
+      stateData().otaBusy = false;
+      copyText(stateData().otaStatus, sizeof(stateData().otaStatus), "Fehler: Drucker-Task konnte nicht pausiert werden");
+      stateUnlock();
+      return false;
+    }
+    g_bixolon.shutdownForOta();
+    s_bleReleased = true;
+  }
 
   const BaseType_t created = xTaskCreatePinnedToCore(
       otaTaskEntry, "ota", kOtaTaskStack, reinterpret_cast<void*>(static_cast<uintptr_t>(job)), 3, nullptr, 0);

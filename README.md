@@ -5,8 +5,8 @@
 <h1 align="center">BambuTagger-LabelBuddy</h1>
 
 <p align="center">
-  <strong>Brother QL-600 (network / TCP 9100) → Clabel CT221B (Bluetooth LE) label printer bridge</strong><br>
-  One M5Stack Atom Lite · WLAN + BLE · QL-600 emulation · CT221B TSPL output · GitHub OTA · web UI
+  <strong>Brother QL-600 (network / TCP 9100) → Bluetooth label printer bridge</strong><br>
+  One M5Stack Atom Lite · WLAN + Bluetooth · QL-600 emulation · CT221B (BLE/TSPL) · Bixolon SPP-R200II (SPP/ESC-POS) · GitHub OTA · web UI
 </p>
 
 <p align="center">
@@ -33,27 +33,34 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="docs/screenshots/printer.png"><img src="docs/screenshots/printer.png" alt="Printer page with virtual QL-600 tape, CT221B label settings, alignment and Bluetooth" width="380"></a><br>
-      <sub><b>Drucker</b> – virtuelles QL-600-Band, CT221B-Etikett, Ausrichtung, Einpassung und Bluetooth</sub>
+      <a href="docs/screenshots/ql.png"><img src="docs/screenshots/ql.png" alt="QL-600 page with the virtual Brother QL-600 tape reported to BambuTagger" width="380"></a><br>
+      <sub><b>QL-600</b> – virtuelles Brother-Band, das an BambuTagger/Bambuddy gemeldet wird</sub>
     </td>
     <td align="center" width="50%">
-      <a href="docs/screenshots/network.png"><img src="docs/screenshots/network.png" alt="Network page with WiFi status, scan and hostname settings" width="380"></a><br>
-      <sub><b>Netzwerk</b> – WLAN-Status, Hotspot, Scan und Hostname</sub>
+      <a href="docs/screenshots/printer.png"><img src="docs/screenshots/printer.png" alt="Bluetooth printer page with target selection, label settings, alignment and Bluetooth" width="380"></a><br>
+      <sub><b>Bluetooth-Drucker</b> – Zielgerät (CT221B/Bixolon), Etikett, Ausrichtung, Einpassung und Verbindung</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
+      <a href="docs/screenshots/network.png"><img src="docs/screenshots/network.png" alt="Network page with WiFi status, scan and hostname settings" width="380"></a><br>
+      <sub><b>Netzwerk</b> – WLAN-Status, Hotspot, Scan und Hostname</sub>
+    </td>
+    <td align="center" width="50%">
       <a href="docs/screenshots/firmware.png"><img src="docs/screenshots/firmware.png" alt="Firmware page with system info, memory usage and GitHub one-click OTA" width="380"></a><br>
       <sub><b>Firmware &amp; OTA</b> – Gerät/Version, RAM-/Flash-Auslastung und GitHub-Ein-Klick-Update</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center" width="50%">
       <a href="docs/screenshots/guide.png"><img src="docs/screenshots/guide.png" alt="Guide page with BambuTagger setup steps, media table and tips" width="380"></a><br>
       <sub><b>Anleitung</b> – Einrichtung in BambuTagger/Bambuddy, Bandtabelle, Tipps und LED-/Tastenerklärung</sub>
     </td>
+    <td align="center" width="50%"></td>
   </tr>
 </table>
 
-Die Screenshots stammen aus der echten Weboberfläche auf einem M5Stack Atom Lite mit verbundenem CT221B-R2RF.
+Die Screenshots stammen aus der echten Weboberfläche auf einem M5Stack Atom Lite (CT221B-R2RF und Bixolon SPP-R200II).
 
 ---
 
@@ -74,7 +81,12 @@ Nach dem ersten Start erzeugt der Atom Lite das WLAN **`BambuTagger-LabelBuddy`*
 
 ### 3. Drucker einrichten
 
-Auf der Seite **Drucker** das virtuelle QL-Band (Standard: **50 mm Endlosband**) und das CT221B-Etikett (z. B. 50 × 30 mm, Druckbreite 48 mm) einstellen. Der Atom Lite sucht automatisch per Bluetooth nach dem CT221B (`CT221B` im Namen); der Status wird in der Live-Status-Leiste grün angezeigt.
+Auf der Seite **QL-600** das virtuelle QL-Band wählen (Standard: **50 mm Endlosband**). Auf der Seite **Bluetooth-Drucker** dann das **Zielgerät** wählen:
+
+* **Clabel CT221B** (Bluetooth LE / TSPL): Etikett (z. B. 50 × 30 mm, Druckbreite 48 mm) einstellen. Der Atom Lite sucht automatisch per Bluetooth LE nach dem CT221B (`CT221B` im Namen).
+* **Bixolon SPP-R200II** (Bluetooth Classic SPP / ESC/POS): Bluetooth-Adresse eintragen (Selbsttest des Druckers oder Gerätesuche in der Weboberfläche), PIN (Standard `0000`) und Papierart wählen (Label-Modus mit Gap/Schwarzmarken oder Receipt-Modus für 58-mm-Endlospapier). Nach dem ersten Label-Verbinden einmal **Label kalibrieren** drücken (der Drucker zieht dabei 3 Etiketten ein).
+
+Nach dem Speichern startet der Atom Lite neu und initialisiert nur den Funkstack des gewählten Zielgeräts (NimBLE **oder** Bluetooth Classic). Der Status erscheint in der Live-Status-Leiste.
 
 ### 4. BambuTagger / Bambuddy einrichten
 
@@ -83,11 +95,11 @@ Auf der Seite **Drucker** das virtuelle QL-Band (Standard: **50 mm Endlosband**)
 - **Printer type:** Brother QL (network)
 - **Address:** `bambutagger-labelbuddy.local:9100` oder `<IP-des-Atom-Lite>:9100`
 - **Model:** QL-600
-- **Loaded tape:** muss exakt dem virtuellen Band auf der Seite **Drucker** entsprechen
+- **Loaded tape:** muss exakt dem virtuellen Band auf der Seite **QL-600** entsprechen
 
 Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der Weboberfläche auslösen. Details und die Bandtabelle stehen unter [BambuTagger / Bambuddy einrichten](#bambutagger--bambuddy-einrichten).
 
-**Projektstatus:** Auf einem M5Stack Atom Lite mit einem CT221B-R2RF verifiziert (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium). Host-Unit-Tests: **408 Prüfungen, 0 Fehler**.
+**Projektstatus:** Auf einem M5Stack Atom Lite verifiziert mit **CT221B-R2RF** (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium) und **Bixolon SPP-R200II** (Bluetooth-Classic-SPP-Verbindung, ESC/POS-Testetikett, QL-600-Rasteraufträge im Label- und Receipt-Modus mit 57-mm-Bonrolle). Host-Unit-Tests: **449 Prüfungen, 0 Fehler**.
 
 ---
 
@@ -101,12 +113,14 @@ Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der
 | **Medien** | 12, 29, 38, 50, 54, 62 mm Endlosband sowie 29 × 90 mm (DK-11201) und 62 × 29 mm (DK-11209) |
 | **Umwandlung** | 300 dpi → 203 dpi (8 Punkte/mm), Flächenfilter, seitenverhältnistreu, zentriert, **kein Hochskalieren**, max. 48 mm Druckbreite |
 | **Streaming** | Nur das Ziel-Bitmap liegt im RAM (Standard 48 × 240 Byte = 11,5 kB), keine QL-Seitenpuffer – funktioniert ohne PSRAM auf dem Atom Lite |
-| **Bluetooth** | BLE-Central (NimBLE), Microchip-Transparent-UART-Service des CT221B, MTU-Verhandlung, Write ohne Response, automatischer Reconnect |
+| **Zielgeräte** | Im WebUI umschaltbar: **Clabel CT221B** (Bluetooth LE / TSPL) oder **Bixolon SPP-R200II** (Bluetooth Classic SPP / ESC/POS). Umschalten erfordert einen Neustart, da NimBLE und Bluedroid Classic auf dem ESP32 nicht gleichzeitig laufen |
+| **Bluetooth** | CT221B: BLE-Central (NimBLE), Microchip-Transparent-UART-Service, MTU-Verhandlung, Write ohne Response, automatischer Reconnect. Bixolon: Bluedroid-Classic-SPP-Master, Pairing-PIN, Kanal automatisch oder fest, Gerätesuche, automatischer Reconnect |
+| **Bixolon-Druck** | ESC/POS-Rasterbild (`GS v 0`, 203 dpi, 384 Punkte / 48 mm), Quell-Bitmap invertiert und zentriert; Label-Modus (`BS L L`, `CR`-Vorschub, Kalibrierung `BS L A`) oder Receipt-Modus (`BS L R`, `ESC J n` Vorschub in mm) |
 | **Mehrseitige Aufträge** | Jede Seite wird einzeln gedruckt und mit einem „Printing completed“-Status bestätigt |
-| **Weboberfläche** | Look &amp; Feel wie beim BambuTagger-Gateway: Sidebar-Navigation (Übersicht, Drucker, Netzwerk, Firmware, Anleitung), Live-Status-Leiste, große Karten, Mint-Akzent, BambuTagger-Logo und Favicon; Captive Portal, WLAN-Scan, Status, Testdruck, Protokoll, GitHub-OTA, BLE neu verbinden/vergessen |
+| **Weboberfläche** | Look &amp; Feel wie beim BambuTagger-Gateway: Sidebar-Navigation (Übersicht, Drucker, Netzwerk, Firmware, Anleitung), Live-Status-Leiste, große Karten, Mint-Akzent, BambuTagger-Logo und Favicon; Captive Portal, WLAN-Scan, Zielgerät-Auswahl, Status, Testdruck, Protokoll, GitHub-OTA, Bluetooth neu verbinden/vergessen, Bixolon-Gerätesuche und Label-Kalibrierung |
 | **Ausrichtung** | Automatische Korrektur des 90°-Links-Drehs von BambuTagger/Bambuddy sowie manuell 0°, 90° rechts, 90° links |
 | **Einpassung** | Proportional (Seitenverhältnis, kein Hochskalieren) oder **Etikett füllen** (nutzt die volle nutzbare Breite und Höhe), mit einstellbarem Sicherheitsrand (0–5 mm) |
-| **Netzwerk** | mDNS (`bambutagger-labelbuddy.local`, `_pdl-datastream._tcp`), Fallback-Access-Point bei fehlendem WLAN |
+| **Netzwerk** | DHCP-Hostname `bambutagger-labelbuddy`, mDNS (`bambutagger-labelbuddy.local`, `_pdl-datastream._tcp`) im CT221B-Modus, Fallback-Access-Point bei fehlendem WLAN. Im Bixolon-Modus ist mDNS wegen des knappen RAMs deaktiviert (Hostname per DHCP/Router-DNS oder IP verwenden) |
 | **GitHub-OTA** | Firmware-Update direkt aus dem neuesten GitHub-Release: Version prüfen, `firmware.bin` mit Fortschrittsanzeige laden, SHA-256 gegen `firmware.json` prüfen, in den OTA-Slot schreiben und neu starten |
 | **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
 
@@ -118,17 +132,18 @@ Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der
  BambuTagger / Bambuddy / brother_ql
       │  TCP :9100 (Brother-QL-Rasterprotokoll, 90 Byte/Zeile, 720 Pins, 300 dpi)
       ▼
- ┌──────────────────────── M5Stack Atom Lite (ESP32) ────────────────────────┐
- │  PrintServer-Task (Core 0)                                                │
- │    QLStreamParser ──► QLPageConverter ──► TSPL-Bitmap (max. 48 × 250 mm)  │
- │         │                    ▲                                            │
- │         │ Status (32 B)      │ BLE (NimBLE Central)                       │
- └─────────┼────────────────────┼────────────────────────────────────────────┘
-           ▼                    ▼
-   TCP-Client (BambuTagger)   Clabel CT221B
-                              Service 49535343-fe7d-4ae5-8fa9-9fafd205e455
-                              Write   49535343-8841-43f4-a8d4-ecbe34729bb3
-                              Notify  49535343-1e4d-4bd9-ba61-23c647249616
+ ┌──────────────────────── M5Stack Atom Lite (ESP32) ─────────────────────────┐
+ │  PrintServer-Task (Core 0)                                                 │
+ │    QLStreamParser ──► QLPageConverter ──► 203-dpi-Bitmap (max. 48 × 250 mm)│
+ │                              │                                             │
+ │              ┌───────────────┴────────────────┐                            │
+ │              ▼ (Zielgerät: CT221B)            ▼ (Zielgerät: Bixolon)        │
+ │      NimBLE BLE-Central                 Bluedroid Classic SPP-Master       │
+ └──────────────┬────────────────────────────────┬────────────────────────────┘
+                ▼                                ▼
+        Clabel CT221B                    Bixolon SPP-R200II
+        Service 49535343-fe7d-4ae5-…     ESC/POS GS v 0 (203 dpi, 384 Punkte)
+        TSPL BITMAP / PRINT              Label- oder Receipt-Modus
 ```
 
 ### Warum kein PSRAM nötig ist
@@ -154,7 +169,7 @@ dafür nur **11,5 kB**.
 BambuTagger/Bambuddy zeichnet Rollenetiketten immer im Querformat. Ist die Etikettenlänge mindestens so groß wie die
 druckbare Bandbreite (z. B. 40 mm Länge auf 38-mm-Band, 50 mm auf 50-mm-Band oder DK-11201 mit 90 mm), wird das Bild
 vor dem Senden um 90° nach links (gegen den Uhrzeigersinn) gedreht. Auf einem echten QL liest man das Etikett dann
-quer zur Ausgabe; auf einem festen CT221B-Etikett (z. B. 40 × 30 mm) erscheint es dadurch um 90° nach links gedreht.
+quer zur Ausgabe; auf einem festen Etikett (z. B. 40 × 30 mm) erscheint es dadurch um 90° nach links gedreht.
 
 Die Einstellung **Ausrichtung** in der Weboberfläche steuert die Korrektur:
 
@@ -165,7 +180,7 @@ Die Einstellung **Ausrichtung** in der Weboberfläche steuert die Korrektur:
 | **90° rechts** | Immer 90° im Uhrzeigersinn drehen. Richtige Wahl, wenn ein BambuTagger-/Bambuddy-Etikett trotz Automatik 90° nach links gedreht herauskommt. |
 | **90° links** | Immer 90° gegen den Uhrzeigersinn drehen (z. B. für bereits gedrehte Vorlagen). |
 
-Nach einer Drehung werden Breite und Höhe des Motivs getauscht, bevor es in das CT221B-Etikett eingepasst wird.
+Nach einer Drehung werden Breite und Höhe des Motivs getauscht, bevor es in das Zielmedium eingepasst wird.
 Ein 38-mm-Auftrag mit 400 Rasterzeilen (413 × 400 QL-Punkte = 35 × 33,9 mm) ist nahezu quadratisch. Auf einem
 40 × 30 mm Etikett kann ein proportional eingepasstes Quadrat nicht gleichzeitig die volle Breite und Höhe nutzen.
 
@@ -183,17 +198,19 @@ Ein 38-mm-Auftrag mit 400 Rasterzeilen (413 × 400 QL-Punkte = 35 × 33,9 mm) is
   standardmäßig auf 40 × 30 mm eingestellt; der Rand verhindert, dass Inhalt über die Etikettenkante hinausragt.
 
 Die Einstellung `fitMode`/`marginMm` wird mit **Speichern & neu starten** übernommen; die Ausrichtung lässt sich
-zusammen mit Einpassung und Rand in der Karte **CT221B-Etikett** ändern.
+zusammen mit Einpassung und Rand auf der Seite **Bluetooth-Drucker** in der Karte **Zielmedium & Einpassung** ändern.
 
 ---
 
 ## Hardware und Voraussetzungen
 
 * **M5Stack Atom Lite** (ESP32-PICO-D4, 4 MB Flash, kein PSRAM)
-* **Clabel/ChiTeng CT221B** (203 dpi, max. 48 mm Druckbreite, Bluetooth LE)
+* **Zielgerät (eines von beiden, im WebUI umschaltbar):**
+  * **Clabel/ChiTeng CT221B** (203 dpi, max. 48 mm Druckbreite, Bluetooth LE / TSPL)
+  * **Bixolon SPP-R200II** (203 dpi, max. 48 mm Druckbreite, Bluetooth Classic SPP / ESC/POS, Label- oder 58-mm-Receipt-Papier)
 * USB-C-Datenkabel für den Atom Lite (Stromversorgung + Flashen)
 * 2,4-GHz-WLAN (der ESP32 kann kein 5-GHz-WLAN)
-* CT221B-Rolle, z. B. 50 × 30 mm Gap-Etiketten (Standardwerte)
+* Passende Rolle, z. B. CT221B 50 × 30 mm Gap-Etiketten oder Bixolon 40 × 30 mm Etiketten / 58-mm-Endlospapier
 * BambuTagger/Bambuddy mit Labelprinter-Unterstützung oder ein anderer QL-600-Rasterclient
 
 ### LED-Zustände
@@ -201,18 +218,18 @@ zusammen mit Einpassung und Rand in der Karte **CT221B-Etikett** ändern.
 | LED | Bedeutung |
 | --- | --- |
 | Blau/Violett pulsierend | Einrichtungsmodus (Access Point, kein WLAN verbunden) |
-| Gelb blinkend | Suche nach CT221B / BLE-Verbindungsaufbau |
-| Rot blinkend | BLE-Fehler (CT221B nicht gefunden) |
+| Gelb blinkend | Suche nach Drucker / Bluetooth-Verbindungsaufbau |
+| Rot blinkend | Bluetooth-Fehler (Drucker nicht gefunden/verbunden) |
 | Grün atmend | Verbunden, druckbereit |
-| Orange blinkend | CT221B meldet kein Papier / Deckel offen / Fehler |
+| Orange blinkend | Drucker meldet kein Papier / Deckel offen / Fehler (CT221B) |
 | Cyan blinkend | Druckauftrag wird verarbeitet |
 | Magenta blinkend | Testdruck läuft |
 | Weiß blinkend (Taste) | Werksreset-Countdown |
 
 ### Taste
 
-* **Kurz drücken:** BLE-Verbindung trennen und neu aufbauen (neuer Scan).
-* **5 Sekunden halten:** Konfiguration löschen (WLAN, BLE-Adresse, Druckparameter) und neu starten → Einrichtungsmodus.
+* **Kurz drücken:** Bluetooth-Verbindung (BLE bei CT221B bzw. SPP bei Bixolon) trennen und neu aufbauen.
+* **5 Sekunden halten:** Konfiguration löschen (WLAN, Bluetooth-Adressen, Druckparameter) und neu starten → Einrichtungsmodus.
 
 ---
 
@@ -233,8 +250,15 @@ pio run -e atom -t upload --upload-port COM5
 ```
 
 Der Atom Lite wird über seinen USB-Serial-Bridge erkannt. Das Projekt ist auf `espressif32@6.8.0` (Arduino-Core 2.0.x),
-`NimBLE-Arduino 1.4.3`, `ArduinoJson 6.21.5` und `Adafruit NeoPixel 1.12.3` festgelegt. Der Build nutzt
-`min_spiffs.csv` (zwei 1,9-MB-App-Slots, 128 kB SPIFFS) und passt damit problemlos in die 4 MB Flash.
+`NimBLE-Arduino 1.4.3` und `ArduinoJson 6.21.5` festgelegt; die RGB-LED wird direkt über einen dauerhaft
+konfigurierten RMT-Kanal angesteuert. Der Build nutzt die eigene Partitionstabelle `partitions_labelbuddy.csv`
+(zwei 2,03-MB-App-Slots à 2.031.616 Byte + 64 kB Reserve, NVS/OTA wie üblich) und passt mit der vereinten
+NimBLE-/Bluedroid-Classic-Firmware in die 4 MB Flash.
+
+> **Einmaliger USB-/Factory-Flash ab v1.4.0:** Die ältere `min_spiffs.csv` hat nur 1.966.080-Byte-App-Slots; die
+> vereinte Firmware (ca. 2,02 MB) ist größer. Deshalb muss v1.4.0 einmalig per USB (`pio run -e atom -t upload`)
+> oder mit dem Factory-Image `BambuTagger-LabelBuddy.bin` ab Adresse `0x0` geflasht werden. Danach funktioniert
+> GitHub-OTA wieder normal, weil die neue Partitionstabelle mitgeflasht ist.
 
 Fertige Binaries liegen nach dem Build unter:
 
@@ -252,7 +276,7 @@ automatisch zu jedem **veröffentlichten GitHub-Release**:
 1. Auf GitHub ein Release mit einem semantischen Tag anlegen und veröffentlichen, z. B. **`v1.0.0`**
    (Schema `vX.Y.Z`; die Firmware übernimmt die Version ohne `v`, also `1.0.0`).
 2. Die Action läuft automatisch und führt aus:
-   * Host-Unit-Tests (`408 checks, 0 failures`)
+   * Host-Unit-Tests (`449 checks, 0 failures`)
    * Prüfung, ob Logo/Favicons in `src/web_assets.*` aktuell sind
    * Firmware-Build für `m5stack-atom` inkl. Versionsstempel aus dem Tag (`scripts/version.py` → `src/build_version.h`)
    * Factory-Image, App-Image und OTA-Manifest (`firmware.json` mit Version, Größe und SHA-256)
@@ -304,10 +328,15 @@ Voraussetzungen und Verhalten:
 * Das Release muss mit dem Release-Workflow gebaut worden sein und `firmware.json` + `firmware.bin` enthalten.
   Solange es kein veröffentlichtes Release (oder kein Manifest darin) gibt, meldet die Suche
   „Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)“.
-* Der Partitionstisch (`min_spiffs.csv`) hat zwei 1,9-MB-App-Slots; die Firmware ist mit ca. 1,36 MB klein genug.
-* Während Suche/Download/Installation pausiert der Druckdienst, die BLE-Verbindung zum CT221B wird vorübergehend
-  getrennt (schafft RAM für TLS) und automatisch wieder aufgebaut, sofern kein Neustart erfolgt. Konfigurations-
-  speichern, Testdruck und manueller Neustart sind währenddessen gesperrt.
+* Die Partitionstabelle `partitions_labelbuddy.csv` stellt zwei 2.031.616-Byte-App-Slots für die vereinte
+  NimBLE-/Bluedroid-Classic-Firmware bereit. Ein OTA-Update aus einer älteren Version mit `min_spiffs.csv`
+  (1.966.080 Byte pro Slot) ist wegen der Größe nicht möglich → einmalig per USB/Factory-Image flashen.
+* Während Suche/Download/Installation pausiert der Druckdienst und die aktive Bluetooth-Verbindung wird getrennt
+  (schafft RAM für TLS). Im **CT221B-Modus** bleibt BLE bei einer Update-Suche aktiv und wird nur für den Download
+  getrennt; im **Bixolon-Modus** wird Bluedroid Classic vor dem TLS-Zugriff beendet und der BT-Speicher freigegeben.
+  Nach einer Update-Suche in diesem Modus startet der Atom Lite kurz neu (das Ergebnis bleibt im RTC-Speicher
+  sichtbar), beim eigentlichen Update erfolgt der Neustart in die neue Firmware. Bluetooth wird danach automatisch
+  wieder aufgebaut. Konfigurations-speichern, Testdruck und manueller Neustart sind währenddessen gesperrt.
 * Der Fortschritt (Prozentbalken) und die Statusmeldung werden alle 2 s über `/api/status` aktualisiert; nach einem
   erfolgreichen Update lädt die Seite automatisch neu und zeigt die neue Version.
 * API-Endpunkte: `POST /api/ota/check` und `POST /api/ota/update` (nur mit WLAN-Verbindung und ohne laufenden Druck).
@@ -324,8 +353,9 @@ Voraussetzungen und Verhalten:
    * **Passwort:** `987654321` (wie beim BambuTagger-Gateway)
    * **Webseite:** `http://192.168.4.1/` (Captive Portal öffnet sich meist automatisch)
 3. In der Weboberfläche WLAN auswählen (2,4 GHz!), Passwort eingeben, Einstellungen prüfen und **Speichern & neu starten**.
-4. Nach dem Neustart verbindet sich der Atom Lite mit dem WLAN. Die IP-Adresse steht danach in der Weboberfläche,
-   im Router oder im seriellen Log (115200 Baud). Der Hostname ist standardmäßig `bambutagger-labelbuddy` (`bambutagger-labelbuddy.local`).
+4. Nach dem Neustart verbindet sich der Atom Lite mit dem WLAN und meldet sich beim DHCP-Server mit dem Hostnamen
+   `bambutagger-labelbuddy` an (im Router sichtbar). Die IP-Adresse steht danach in der Weboberfläche, im Router
+   oder im seriellen Log (115200 Baud); mDNS läuft unter `bambutagger-labelbuddy.local`.
 5. Schlägt die WLAN-Verbindung fehl, startet nach 15 Sekunden automatisch wieder der Access Point `BambuTagger-LabelBuddy`
    (der Verbindungsversuch läuft im Hintergrund weiter).
 
@@ -347,13 +377,13 @@ Voraussetzungen und Verhalten:
 Danach **Test print** in BambuTagger/Bambuddy auslösen oder direkt in der BambuTagger-LabelBuddy-Weboberfläche
 **Testetikett senden** drücken.
 
-### Virtuelles Band ↔ tatsächliches CT221B-Etikett
+### Virtuelles Band ↔ tatsächliches Etikett
 
 Das **virtuelle Band** bestimmt, was BambuTagger/Bambuddy als eingelegtes QL-Band angezeigt bekommt und welche
-Größe die Labels in der Software haben. Die **CT221B-Einstellungen** (Rollenbreite, Druckbreite, Etikettenhöhe)
-bestimmen, was der CT221B tatsächlich bedruckt. Beide sind unabhängig:
+Größe die Labels in der Software haben. Die **Zielmedien-Einstellungen** (Rollenbreite, Druckbreite, Etikettenhöhe)
+bestimmen, was der angeschlossene Drucker (CT221B oder Bixolon SPP-R200II) tatsächlich bedruckt. Beide sind unabhängig:
 
-| Virtuelles QL-Band | BambuTagger/Bambuddy „Loaded tape“ | Typisches CT221B-Ziel | Ergebnis |
+| Virtuelles QL-Band | BambuTagger/Bambuddy „Loaded tape“ | Typisches Zielmedium | Ergebnis |
 | --- | --- | --- | --- |
 | 50 mm Endlosband | 50 mm continuous (DK-22223) | 50 × 30 mm | Empfohlen. Bei Etikettenlänge 30 mm in BambuTagger fast genau 48 × 30 mm |
 | 62 × 29 mm | 62 × 29 mm die-cut (DK-11209) | 50 × 30 mm | 58,9 × 22,9 mm Motiv wird auf 48 × 18,7 mm verkleinert und zentriert |
@@ -366,6 +396,23 @@ virtuelle Band in der Weboberfläche anders eingestellt als „Loaded tape“ in
 
 **Empfehlung für den Start:** Virtuelles Band **50 mm Endlosband**, CT221B **50 / 48 / 30 mm**, Lücke **2 mm**,
 Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 × 30 mm) verwenden.
+
+### Bixolon SPP-R200II einrichten
+
+1. Auf der Seite **Bluetooth-Drucker** als Zielgerät **Bixolon SPP-R200II – Bluetooth Classic SPP / ESC/POS** wählen.
+2. Bluetooth-Adresse eintragen. Sie steht im Selbsttest des Druckers (Bluetooth BD address) oder lässt sich über
+   **Bluetooth-Geräte suchen** in der Weboberfläche ermitteln; ein Klick auf einen Treffer übernimmt die Adresse.
+   Pairing-PIN ist standardmäßig `0000` (anpassbar), SPP-Kanal `0` ermittelt den Kanal automatisch per SDP.
+3. Papierart wählen:
+   * **Gap-Etiketten** oder **Schwarzmarken** → Label-Modus. Rollenbreite z. B. `58 mm`, Druckbreite z. B. `48 mm`
+     (max. 48 mm), Etikettenhöhe z. B. `30 mm`. Nach dem Speichern/Neustart und Verbinden einmal **Label kalibrieren**
+     drücken – der SPP-R200II zieht dabei 3 Etiketten ein und speichert die Gap-Erkennung. Alternativ den Drucker vorab
+     per Taste/Utility in den Label-Modus versetzen und kalibrieren.
+   * **Endlos / Quittung** → Receipt-Modus für 58-mm-Endlospapier. Die Etikettenhöhe bestimmt die Bildhöhe; nach dem
+     Druck wird um die eingestellten **Millimeter** (Standard 3 mm, `ESC J 24`) vorgeschoben.
+4. **Speichern & neu starten**. Der Atom Lite initialisiert nun Bluetooth Classic (SPP-Master) statt BLE und verbindet
+   sich automatisch mit dem Bixolon. Der Testdruck sendet ein 40 × 30 mm Rasterbild im ESC/POS-Format; das Bitmap wird
+   in der 48-mm-Druckbreite (384 Punkte) zentriert.
 
 ---
 
@@ -380,7 +427,8 @@ Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png`
 | Seite | Inhalt |
 | --- | --- |
 | **Übersicht** | Hero mit Bridge-Status, Kennzahlen (Aufträge, Etiketten, Fehler, Laufzeit), QL-600-Adresse mit Kopierbutton, letzter Druck/Umwandlung, Testetikett-Button, Live-Protokoll |
-| **Drucker** | Virtuelles QL-Band, CT221B-Zielmedium (Breite/Höhe/Lücke/Dichte/Tempo), Ausrichtung, Einpassung, Sicherheitsrand, Medien-Setup, Bluetooth-Verbindung und BLE-Adresse |
+| **QL-600** | Virtuelles QL-600-Band (Medium, das an BambuTagger/Bambuddy gemeldet wird), Druckeradresse, Auftrags-/Etikettenzähler |
+| **Bluetooth-Drucker** | Zielgerät (CT221B / Bixolon SPP-R200II), Zielmedium (Breite/Höhe/Lücke/Dichte/Tempo), Ausrichtung, Einpassung, Sicherheitsrand, Medien-Setup, Bluetooth-Verbindung; bei CT221B BLE-Filter/Adresse, bei Bixolon Bluetooth-Classic-Adresse, PIN, SPP-Kanal, Vorschub, Gerätesuche und Label-Kalibrierung |
 | **Netzwerk** | Aktueller WLAN-/Hotspot-Status, WLAN-Scan, SSID/Passwort, Hostname, offenes WLAN |
 | **Firmware** | Gerät &amp; Version, RAM-/Flash-Auslastung, GitHub-OTA mit Fortschrittsbalken und Status, Neustart |
 | **Anleitung** | BambuTagger/Bambuddy-Einrichtung, Bandtabelle, Tipps zu Ausrichtung/Einpassung, LED- und Tastenerklärung |
@@ -388,14 +436,15 @@ Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png`
 Änderungen an WLAN, Band, Etikett, Ausrichtung/Einpassung und Bluetooth werden mit **Speichern &amp; neu starten**
 übernommen (auf den Seiten Netzwerk und Drucker).
 
-* **Drucker & Verbindung:** BLE-Status, Gerätename, Adresse, RSSI, MTU, Akkustand (falls der CT221B ihn meldet),
-  Etikettenstatus, Buttons **Verbindung neu aufbauen** / **BLE-Adresse vergessen**.
+* **Drucker & Verbindung:** Zielgerät-Auswahl; bei CT221B BLE-Status, Gerätename, Adresse, RSSI, MTU, Akkustand
+  (falls gemeldet), Etikettenstatus, Buttons **Verbindung neu aufbauen** / **BLE-Adresse vergessen**; bei Bixolon
+  SPP-Status, Adresse, Modus, **Bluetooth-Geräte suchen**, **Verbindung neu aufbauen**, **Label kalibrieren**.
 * **QL-600-Emulation:** aktuelles virtuelles Band, fertige Druckeradresse zum Kopieren, aktive TCP-Verbindung,
   Zähler (Aufträge, Etiketten, Fehler), letzte Umwandlung, letzte Meldung.
-* **Testdruck & Protokoll:** **Testetikett senden** druckt direkt ein Testmuster im CT221B-Format (Rahmen, Text
-  „CT221B / QL-600“, Balken und Diagonalen). Damit lässt sich die BLE-Strecke unabhängig von BambuTagger prüfen.
-  Das Protokoll zeigt Statusabfragen, Drucke, Umwandlungswerte und Fehler.
-* **Einrichtung:** WLAN, virtuelles Band, CT221B-Etikett, Bluetooth-Filter/Adresse. Änderungen werden erst mit
+* **Testdruck & Protokoll:** **Testetikett senden** druckt direkt ein Testmuster im Format des gewählten Zielgeräts
+  (CT221B: TSPL; Bixolon: ESC/POS-Raster, Rahmen/Text/Balken/Diagonalen). Damit lässt sich die Bluetooth-Strecke
+  unabhängig von BambuTagger prüfen. Das Protokoll zeigt Statusabfragen, Drucke, Umwandlungswerte und Fehler.
+* **Einrichtung:** WLAN, Zielgerät, virtuelles Band, Zielmedium, Bluetooth-Parameter. Änderungen werden erst mit
   **Speichern & neu starten** aktiv.
 
 ### Konfigurationsfelder
@@ -416,8 +465,13 @@ Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png`
 | Einpassung | Proportional | `Proportional` (Seitenverhältnis, kein Hochskalieren) oder `Etikett füllen` (Breite + Höhe) |
 | Sicherheitsrand | `1 mm` | Freiraum an allen Seiten (0–5 mm), verhindert Überlauf über die Etikettenkante |
 | Medien-Setup mitsenden | an | Sendet `SIZE`, `GAP`/`BLINE`, `DIRECTION`, `REFERENCE`, `OFFSET` (wie die Clabel-App). Bei Vorschub-/Stauproblemen ausschalten |
-| Geräte-Namensfilter | `CT221B` | Teilstring, der im BLE-Gerätenamen vorkommen muss |
-| BLE-Adresse | automatisch | Wird nach dem ersten Verbinden gespeichert. Leer = bei jedem Start neu scannen |
+| Geräte-Namensfilter | `CT221B` | Teilstring, der im BLE-Gerätenamen vorkommen muss (nur CT221B) |
+| BLE-Adresse | automatisch | Wird nach dem ersten Verbinden gespeichert. Leer = bei jedem Start neu scannen (nur CT221B) |
+| Zielgerät | CT221B | `Clabel CT221B` (BLE/TSPL) oder `Bixolon SPP-R200II` (Bluetooth Classic SPP/ESC/POS) |
+| Bixolon-Adresse | – | Bluetooth-Classic-Adresse `aa:bb:cc:dd:ee:ff` des SPP-R200II |
+| Pairing-PIN | `0000` | PIN für die Classic-Bluetooth-Kopplung |
+| SPP-Kanal | `0` | `0` = automatisch per SDP ermitteln, sonst fester Kanal 1–30 |
+| Vorschub nach Bon | `3 mm` | Receipt-Modus: Papiervorschub nach jedem Rasterbild in mm (0–31, umgesetzt als `ESC J n` mit 0,125-mm-Schritten) |
 
 ---
 
@@ -433,15 +487,16 @@ Der Proxy verhält sich wie ein QL-600 mit dem gewählten Medium:
   * Statustyp `00` = Antwort auf Anfrage, `01` = Druck abgeschlossen, `02` = Fehler
   * Fehlerbits: u. a. `err1 Bit 0` = kein Medium, `err1 Bit 5` = Drucker aus, `err2 Bit 2` = Kommunikationsfehler,
     `err2 Bit 4` = Deckel offen
-* **Status vor dem Druck:** Ist der CT221B nicht per BLE verbunden, meldet der Proxy „Printer turned off“ +
-  „Communication error“. BambuTagger/Bambuddy bricht dann vor dem Senden ab, statt einen Auftrag ins Leere zu schicken.
+* **Status vor dem Druck:** Ist das Zielgerät (CT221B per BLE bzw. Bixolon per SPP) nicht verbunden, meldet der Proxy
+  „Printer turned off“ + „Communication error“. BambuTagger/Bambuddy bricht dann vor dem Senden ab, statt einen
+  Auftrag ins Leere zu schicken.
 * **Nach jeder Seite:** Status `Druck abgeschlossen`; BambuTagger/Bambuddy zählt die bestätigten Etiketten.
 * **Mehrseitige Aufträge:** Jede Seite wird einzeln umgewandelt, gedruckt und bestätigt.
 
 Unterstützte Befehle: `ESC @`, `ESC i S`, `ESC i a`, `ESC i z`, `ESC i M`, `ESC i A`, `ESC i K`, `ESC i d`,
 `ESC i !`, `ESC i B`, `M`, `g`, `Z`, `FF (0C)`, `SUB (1A)`; `00`-Invalidate-Bytes und unbekannte Befehle werden ignoriert.
 Hochauflösender 600-dpi-Vorschub (`ESC i K` Bit 6) wird bei der Skalierung berücksichtigt. Farbe (2-Color)
-und Schneidemechanik werden nicht unterstützt (der CT221B hat keinen Cutter).
+und Schneidemechanik werden nicht unterstützt (weder CT221B noch SPP-R200II haben einen Cutter).
 
 ### CT221B-Seite (BLE → TSPL)
 
@@ -472,11 +527,55 @@ PRINT 1,1
 * **MTU:** Der Atom Lite wünscht sich 247 Byte; nutzbar sind `MTU − 3` (max. 244) pro Write ohne Response.
   Bei kleiner MTU wird automatisch in kleinere Stücke zerlegt; der Druck dauert dann länger.
 
+### Bixolon SPP-R200II (Bluetooth Classic SPP → ESC/POS)
+
+Der SPP-R200II wird als **SPP-Master** über Bluedroid Classic angesteuert. Da ESP32 NimBLE und Bluedroid Classic
+nicht gleichzeitig betreiben kann, wird pro Start genau ein Funkstack initialisiert (`printerType`):
+CT221B → NimBLE im BLE-Modus; Bixolon → Bluedroid Classic im **Classic-only-Modus** (der BLE-Controller-Speicher wird
+vorher freigegeben). Der SPP-R200II druckt mit 203 dpi und max. 48 mm Breite (384 Punkte).
+
+Pro Etikett wird ein ESC/POS-Rasterbild gesendet:
+
+```text
+GS v 0 0 48 0 <rowsL> <rowsH>      (1D 76 30 00 30 00 ...)
+<48 Byte pro Zeile, 1 = schwarz, 0 = weiß>
+Label-Modus:   BS L L (08 4C 4C) beim Verbinden, nach dem Bild CR (0D)
+Receipt-Modus: BS L R (08 4C 52) beim Verbinden, nach dem Bild ESC J n (1B 4A n, 0,125-mm-Punkte)
+Kalibrieren:   BS L L + BS L A (08 4C 4C 08 4C 41) – zieht 3 Etiketten ein
+```
+
+* **Bitwertung:** Die QL-Konverter-Bitmap nutzt `0` = schwarz, `1` = weiß; für ESC/POS wird jedes Bit invertiert
+  (`1` = schwarz). Die Zeilen werden auf 384 Punkte (48 Byte) zentriert, auch wenn die konfigurierte Druckbreite
+  schmaler ist (z. B. 40 mm = 320 Punkte → 32 Punkte weißer Rand links/rechts).
+* **Große Höhen:** `GS v 0` erlaubt max. 1662 Zeilen pro Block; die Firmware teilt größere Bilder automatisch in
+  Blöcke à 1600 Zeilen und streamt die Daten ohne vollständige Kopie im RAM.
+* **Streaming (0°/Auto ohne 90°-Drehung):** Der QL-Konverter sendet jede fertige Ausgabezeile direkt in den
+  ESC/POS-Rasterstrom, statt die 9,6 kB große Ziel-Bitmap (40 × 240 Byte) zu puffern. Das hält den Heap auch bei
+  direkt aufeinanderfolgenden Aufträgen frei. Bei 90°-Drehung wird weiterhin ein Bitmap benötigt (mehr RAM).
+* **Label-Modus (Gap/Schwarzmarken):** Beim Verbinden wird `BS L L` gesendet; nach jedem Bild `CR`, das laut
+  Bixolon-Befehlssatz bis zur nächsten Druckposition (nächstes Etikett) vorschiebt. Nach dem ersten Umschalten in den
+  Label-Modus einmal kalibrieren (`BS L A`), damit der Reflexionssensor die Etikettenlücke sicher erkennt; die
+  Weboberfläche bietet dafür **Label kalibrieren** (nur bei Gap/Schwarzmarken).
+* **Receipt-Modus (Endlos / Quittung):** `BS L R` beim Verbinden; nach jedem Bild `ESC J n` (Drucken und um n Punkte
+  vorschieben, 0,125 mm pro Punkt) mit dem konfigurierten Vorschub in mm (Standard 3 mm = 24 Punkte). Die
+  Etikettenhöhe bestimmt die Höhe des Rasterbilds.
+* **Kopplung:** Pairing-PIN wird über `BluetoothSerial::setPin()` gesetzt (Standard `0000`), SPP-Kanal `0` ermittelt
+  den Kanal per SDP; alternativ fester Kanal 1–30. Die Adresse wird in der Konfiguration gespeichert.
+* **Speicher:** Bluedroid Classic + WLAN lassen auf dem Atom Lite nur ca. 27 kB freien Heap (nach Verbindung).
+  Deshalb sind die JSON-Dokumente der Weboberfläche klein (4 kB), das Log-Band klein gehalten, mDNS im Bixolon-Modus
+  deaktiviert, die RGB-LED über einen dauerhaft eingerichteten RMT-Kanal angesteuert und vor jedem OTA-Vorgang wird
+  Bluetooth samt Controller-Speicher freigegeben. Der QL-Konverter berechnet die horizontalen Spans ohne zusätzliche
+  Puffer und gibt seine Seitenpuffer nach jedem Druck wieder frei.
+
 ### Datenfluss und Threads
 
 * **loop-Task (Core 1):** Weboberfläche, WLAN/mDNS/DNS, LED, Taste.
-* **PrintServer-Task (Core 0):** TCP-Annahme, QL-Parser, Konverter, BLE-Scan/Verbindung, BLE-Schreibvorgänge.
-* **NimBLE-Host-Task:** BLE-Events; Callbacks aktualisieren den gemeinsamen Status unter einem Mutex.
+* **PrintServer-Task (Core 0):** TCP-Annahme, QL-Parser, Konverter, Bluetooth-Verbindung (NimBLE oder SPP),
+  Schreibvorgänge, Bixolon-Gerätesuche/-Kalibrierung.
+* **Bluetooth-Host-/Controller-Tasks:** NimBLE (CT221B) oder Bluedroid Classic (Bixolon); Events/Callbacks
+  aktualisieren den gemeinsamen Status unter einem Mutex.
+* **OTA-Task:** Wird erst nach Pausieren des Druck-Tasks und (im Bixolon-Modus) Freigabe des BT-Speichers erstellt;
+  danach stehen für TLS/Download ausreichend Heap bereit.
 * Ein Druckauftrag blockiert absichtlich den PrintServer-Task (wie ein echter Drucker mit einem Job gleichzeitig).
   Weboberfläche und Statusabfragen bleiben erreichbar.
 
@@ -486,7 +585,8 @@ PRINT 1,1
 
 Mit der Weboberfläche:
 
-1. **Testetikett senden** drücken → der CT221B muss ein aufrechtes, nicht gespiegeltes Testmuster drucken.
+1. **Testetikett senden** drücken → das gewählte Zielgerät (CT221B oder Bixolon SPP-R200II) muss ein aufrechtes,
+   nicht gespiegeltes Testmuster drucken.
 2. In BambuTagger/Bambuddy **Test print** auslösen → Status muss „Test label sent. Printer answered: 50 mm continuous tape“ (o. ä.) melden.
 
 Ein Python-Simulator, der einen echten QL-600-Auftrag (wie Bambuddy ihn erzeugt) an den Proxy schickt, ist in
@@ -498,19 +598,20 @@ Ein Python-Simulator, der einen echten QL-600-Auftrag (wie Bambuddy ihn erzeugt)
 
 ### Host-Tests des Protokollkerns
 
-Der Kern (`src/ql_protocol.cpp`, `src/ql_protocol.h`) hängt nicht von Arduino ab. Die Tests prüfen Statusbytes,
+Der Kern (`src/ql_protocol.cpp`, `src/bixolon_protocol.cpp`) hängt nicht von Arduino ab. Die Tests prüfen Statusbytes,
 PackBits, Parser-Fragmentierung, zwei Seiten, 600-dpi-Vorschub, unvollständige Seiten, Zentrierung/Skalierung
-für alle Bandtypen und die TSPL-Header.
+für alle Bandtypen, die TSPL-Header sowie die ESC/POS-Rasterheader, Bit-Invertierung, Zentrierung auf 384 Punkte,
+Label-/Receipt-Footer und Bixolon-Modus-/Kalibrierbefehle.
 
 ```bash
 # Linux/macOS
-g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cpp -o test_core && ./test_core
+g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cpp src/bixolon_protocol.cpp -o test_core && ./test_core
 
 # Windows mit Visual Studio Build Tools
-cl /nologo /std:c++17 /EHsc /W3 /I src test\test_core.cpp src\ql_protocol.cpp /Fe:test_core.exe && test_core.exe
+cl /nologo /std:c++17 /EHsc /W3 /I src test\test_core.cpp src\ql_protocol.cpp src\bixolon_protocol.cpp /Fe:test_core.exe && test_core.exe
 ```
 
-Erwartete Ausgabe: `408 checks, 0 failures` (Stand dieses Projekts).
+Erwartete Ausgabe: `449 checks, 0 failures` (Stand dieses Projekts).
 
 ### Firmware bauen
 
@@ -524,6 +625,7 @@ pio run -e atom
 
 ```text
 platformio.ini              PlatformIO-Umgebung (Atom Lite, Bibliotheksversionen)
+partitions_labelbuddy.csv   Partitionstabelle: zwei 2,03-MB-OTA-Slots für NimBLE + Bluedroid Classic
 src/
   main.cpp                  Setup, Loop, RGB-LED, Taste, Werksreset
   config.h/.cpp             Konfiguration (NVS/Preferences), Validierung
@@ -531,13 +633,16 @@ src/
   web_ui.h/.cpp             HTTP-API und Webserver
   web_page.h                eingebettete Weboberfläche (HTML/CSS/JS, deutsch; Karten-Layout)
   web_assets.h/.cpp         eingebettetes BambuTagger-Logo und Favicons (PROGMEM, generiert)
-  ble_printer.h/.cpp        NimBLE-Central, Scan/Connect, BLE-Writes, Benachrichtigungen
-  print_server.h/.cpp       TCP-Port 9100, QL-Handler, Status, Testdruck
-  ota.h/.cpp                GitHub-Release-OTA: API, Manifest, SHA-256, Update.h, Fortschritt
+  ble_printer.h/.cpp        NimBLE-Central für CT221B, Scan/Connect, BLE-Writes, Benachrichtigungen
+  bixolon_printer.h/.cpp    Bluedroid-Classic-SPP-Master, Pairing, Scan, ESC/POS-Druck, OTA-Freigabe
+  bixolon_protocol.h/.cpp   ESC/POS-Rasterheader/-zeilen/-footer und Bixolon-Befehle (Arduino-frei)
+  print_server.h/.cpp       TCP-Port 9100, QL-Handler, Zielgerät-Dispatch, Status, Testdruck
+  ota.h/.cpp                GitHub-Release-OTA: Manifest, SHA-256, Update.h, Fortschritt, Bixolon-Check
   ql_protocol.h/.cpp        QL-Rasterparser, Bandtabelle, Konverter, TSPL-Builder (Arduino-frei)
   test_pattern.h/.cpp       Testetikett (Bitmap)
-  app_state.h/.cpp          gemeinsamer Status (inkl. OTA), Log-Ringpuffer
+  app_state.h/.cpp          gemeinsamer Status (inkl. OTA), RTC-Persistenz, Log-Ringpuffer
   version.h                 Versions-Fallback (build_version.h wird generiert)
+  led-RMT-Treiber           in main.cpp (WS2812/SK6812 direkt über RMT, ohne Adafruit NeoPixel)
 scripts/version.py          PlatformIO-Extra-Script: Version aus Release-Tag/Git-Tag
 scripts/make_manifest.py    erzeugt dist/firmware.json (Version, Größe, SHA-256) für OTA
 .github/workflows/release.yml  GitHub Action: Tests, Build, Factory-Image, OTA-Manifest, Release-Anhang
@@ -558,15 +663,18 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | Webseite nicht erreichbar | Nach dem Flashen `BambuTagger-LabelBuddy` / `bambutagger-labelbuddy` verbinden und `http://192.168.4.1/` öffnen. Nach WLAN-Verbindung die IP im Router suchen; `bambutagger-labelbuddy.local` versuchen. 5-GHz-WLAN wird nicht unterstützt. |
 | BambuTagger meldet „Label printer not reachable“ | Falsche IP/Port, anderes WLAN, Port 9100 blockiert. IP in der Weboberfläche mit der Adresse in BambuTagger vergleichen. |
 | „Printer reports: printer turned off, communication error“ | Der Atom Lite hat keine BLE-Verbindung zum CT221B. CT221B einschalten, in Reichweite bringen, Weboberfläche → **Verbindung neu aufbauen** oder **BLE-Adresse vergessen**. Protokoll prüfen: „CT221B nicht gefunden“ → Namensfilter anpassen. |
-| „The printer has … tape loaded, the settings say …“ | Virtuelles Band in der Weboberfläche ≠ „Loaded tape“ in BambuTagger/Bambuddy. Beide auf denselben Wert stellen. |
+| „The printer has … tape loaded, the settings say …“ | Virtuelles Band auf der Seite QL-600 ≠ „Loaded tape“ in BambuTagger/Bambuddy. Beide auf denselben Wert stellen. |
 | „The label printer did not confirm all labels“ | BLE-Übertragung wurde unterbrochen oder war zu langsam. Abstand verringern, Störquellen (USB-3.0, viele WLAN-Clients) reduzieren, Protokoll ansehen. Bei sehr kleinen MTU dauert ein Etikett länger. |
 | Etikett wird schief/versetzt/zu lang gedruckt | `SIZE`/`GAP` passt nicht zur eingelegten Rolle → **Medien-Setup mitsenden** ausschalten, CT221B mit Doppelklick auf Power neu kalibrieren. Rollenbreite/Druckbreite/Höhe/Lücke prüfen. |
 | Vorschub stoppt mitten im Etikett / Stau | Dichte zu hoch (Hitzeschutz) → Dichte auf 0–4 senken. `SIZE/GAP`-Setup deaktivieren. |
 | Druck ist blass | Dichte erhöhen (z. B. 10–12), aber nicht über 15; frisches Thermopapier verwenden. |
-| Etikett ist 90° nach links gedreht | BambuTagger/Bambuddy hat das Querformat-Etikett vor dem Senden um 90° nach links gedreht. In der Weboberfläche unter **CT221B-Etikett → Ausrichtung** `90° rechts (im Uhrzeigersinn)` wählen (oder `Automatisch`, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist). Danach neu drucken. |
+| Etikett ist 90° nach links gedreht | BambuTagger/Bambuddy hat das Querformat-Etikett vor dem Senden um 90° nach links gedreht. In der Weboberfläche unter **Bluetooth-Drucker → Ausrichtung** `90° rechts (im Uhrzeigersinn)` wählen (oder `Automatisch`, wenn die Rasterzeilenzahl ≥ druckbare Bandpunkte ist). Danach neu drucken. |
 | Motiv nutzt nicht die Etikettenbreite / ragt unten heraus | Das QL-Motiv ist oft nahezu quadratisch (z. B. 35 × 33,9 mm bei 38-mm-Band und 400 Zeilen) und wird proportional auf 29 × 30 mm eingepasst. **Einpassung → Etikett füllen** und **Sicherheitsrand 1–2 mm** wählen, damit es die nutzbare Breite/Höhe ausfüllt und innerhalb des Etiketts bleibt. Alternativ in BambuTagger/Bambuddy ein Template/Länge im passenden Seitenverhältnis (z. B. 40 × 30 mm) verwenden. |
 | Druck ist gespiegelt oder auf dem Kopf | Sollte nicht vorkommen; Testetikett prüfen. Wenn das Testetikett korrekt ist, liegt es an der QL-Ausrichtung der Software. Bitte Protokoll/Issue mit Angabe von Band und Zielgröße melden. |
 | `CT221B nicht gefunden` | CT221B muss eingeschaltet und **nicht** mit einem anderen Gerät (z. B. Handy-App) verbunden sein. Nur ein BLE-Central gleichzeitig. Filter auf `CT221B` stellen, Adresse vergessen und neu suchen. |
+| Bixolon SPP-R200II verbindet nicht | Zielgerät auf Bixolon stellen, Adresse prüfen (Selbsttest: Bluetooth BD address oder **Bluetooth-Geräte suchen**), PIN (Standard `0000`) und Kanal (meist `0` = automatisch) kontrollieren. Drucker eingeschaltet, gekoppelt/nicht mit anderem Gerät verbunden und in Reichweite? Ggf. **Verbindung neu aufbauen**. |
+| Bixolon druckt leere/verschobene Etiketten oder Vorschub falsch | Im Label-Modus einmal **Label kalibrieren** ausführen (3 Etiketten werden eingezogen) und Gap-Etiketten verwenden; im Receipt-Modus **Endlos / Quittung** wählen und Vorschub in mm anpassen. Rollenbreite/Druckbreite/Höhe prüfen (max. 48 mm Druckbreite, 203 dpi). |
+| Bixolon-Modus: Weboberfläche reagiert träge | Bluedroid Classic belegt viel RAM; während Verbindungsaufbau/Gerätesuche oder OTA kann die Seite kurz nicht erreichbar sein. Nach wenigen Sekunden neu laden. |
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |
 | Testetikett wird gedruckt, aber BambuTagger nicht | Dann funktioniert die BLE-Strecke; Problem liegt bei TCP/Band-Einstellungen. Virtuelles Band und BambuTagger-Medium abgleichen, IP/Port prüfen. |
 | Kein Zugriff auf `bambutagger-labelbuddy.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
@@ -579,9 +687,10 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 
 ## Grenzen
 
-* Max. **48 mm** Druckbreite (384 Punkte) und 203 dpi des CT221B; 62-mm-QL-Designs werden verkleinert.
-* Kein Schneiden (der CT221B hat keinen Cutter); QL-Schneidbefehle werden ignoriert.
+* Max. **48 mm** Druckbreite (384 Punkte) und 203 dpi bei CT221B und Bixolon SPP-R200II; 62-mm-QL-Designs werden verkleinert.
+* Kein Schneiden (weder CT221B noch SPP-R200II haben einen Cutter); QL-Schneidbefehle werden ignoriert.
 * Kein 2-Farb-Druck, kein ESC/P-Textmodus, kein P-touch-Template-Modus.
+* CT221B (BLE/NimBLE) und Bixolon (Bluetooth Classic/Bluedroid) sind pro Start exklusiv; Umschalten erfordert einen Neustart.
 * Nur ein TCP-Client gleichzeitig (wie beim echten QL-600); weitere Verbindungen warten in der Warteschlange.
 * Der erste BLE-Verbindungsaufbau kann einige Sekunden dauern; bei sehr langer Etikettenhöhe (bis 250 mm) entsprechend
   länger für die BLE-Übertragung.

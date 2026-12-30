@@ -10,7 +10,7 @@
 // TCP port 9100 server that emulates a Brother QL-600 and forwards each page
 // to the CT221B over BLE. Runs in its own FreeRTOS task because BLE transfers
 // and printing block for several seconds.
-class PrintServer : public labelbuddy::QLHandler {
+class PrintServer : public labelbuddy::QLHandler, public labelbuddy::QLRowSink {
  public:
   bool begin();
 
@@ -26,6 +26,9 @@ class PrintServer : public labelbuddy::QLHandler {
   void onRasterLine(const uint8_t line[90]) override;
   void onZeroLine() override;
   void onPageEnd(bool finalPage) override;
+
+  // labelbuddy::QLRowSink (streaming Bixolon rows for 0-degree pages)
+  bool emitRow(const uint8_t* row, uint16_t widthBytes) override;
 
  private:
   static void taskEntry(void* arg);
@@ -49,6 +52,9 @@ class PrintServer : public labelbuddy::QLHandler {
   uint32_t bleRetryDelayMs_ = 2000;
   bool reconnectNow_ = true;
   volatile bool otaBlePaused_ = false;
+  bool streamingBixolon_ = false;
+  bool rasterStarted_ = false;
+  uint16_t streamRows_ = 0;
   TaskHandle_t task_ = nullptr;
 };
 

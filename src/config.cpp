@@ -39,6 +39,11 @@ void configDefaults(AppConfig& c) {
   copyString(c.qlTape, sizeof(c.qlTape), "50");
   copyString(c.btName, sizeof(c.btName), "CT221B");
   c.btAddr[0] = '\0';
+  c.printerType = PRINTER_CT221B;
+  c.bixolonAddr[0] = '\0';
+  copyString(c.bixolonPin, sizeof(c.bixolonPin), "0000");
+  c.bixolonChannel = 0;
+  c.bixolonFeedMm = 3;
   c.rollWidthMm = 50;
   c.printWidthMm = 48;
   c.labelHeightMm = 30;
@@ -100,8 +105,13 @@ bool configValidate(const AppConfig& c, char* err, size_t errLen) {
 
   if (!labelbuddy::findTapeSpec(c.qlTape)) return fail("Unbekanntes virtuelles QL-Band.");
   if (strlen(c.btName) > sizeof(c.btName) - 1) return fail("Bluetooth-Namensfilter ist zu lang.");
+  if (c.printerType > PRINTER_BIXOLON_SPP_R200II) return fail("Ungueltiges Zielgeraet.");
   char addr[20];
-  if (!configNormalizeAddr(c.btAddr, addr, sizeof(addr))) return fail("Bluetooth-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
+  if (!configNormalizeAddr(c.btAddr, addr, sizeof(addr))) return fail("CT221B-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
+  if (!configNormalizeAddr(c.bixolonAddr, addr, sizeof(addr))) return fail("Bixolon-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
+  if (strlen(c.bixolonPin) > 16) return fail("Bixolon-PIN ist zu lang (max. 16 Zeichen).");
+  if (c.bixolonChannel > 30) return fail("Bixolon-SPP-Kanal muss zwischen 0 und 30 liegen.");
+  if (c.bixolonFeedMm > 31) return fail("Bixolon-Vorschub muss zwischen 0 und 31 mm liegen.");
 
   if (c.rollWidthMm < 25 || c.rollWidthMm > 58) return fail("Rollenbreite muss zwischen 25 und 58 mm liegen.");
   if (c.printWidthMm < 25 || c.printWidthMm > 48) return fail("Druckbreite muss zwischen 25 und 48 mm liegen.");
@@ -160,6 +170,11 @@ bool configLoad() {
   copyString(g_config.qlTape, sizeof(g_config.qlTape), doc["qlTape"] | "50");
   copyString(g_config.btName, sizeof(g_config.btName), doc["btName"] | "CT221B");
   copyString(g_config.btAddr, sizeof(g_config.btAddr), doc["btAddr"] | "");
+  g_config.printerType = doc["printerType"] | static_cast<int>(PRINTER_CT221B);
+  copyString(g_config.bixolonAddr, sizeof(g_config.bixolonAddr), doc["bixolonAddr"] | "");
+  copyString(g_config.bixolonPin, sizeof(g_config.bixolonPin), doc["bixolonPin"] | "0000");
+  g_config.bixolonChannel = doc["bixolonChannel"] | 0;
+  g_config.bixolonFeedMm = doc["bixolonFeedMm"] | 3;
   g_config.rollWidthMm = doc["rollWidthMm"] | 50;
   g_config.printWidthMm = doc["printWidthMm"] | 48;
   g_config.labelHeightMm = doc["labelHeightMm"] | 30;
@@ -198,6 +213,11 @@ bool configSave() {
   doc["qlTape"] = g_config.qlTape;
   doc["btName"] = g_config.btName;
   doc["btAddr"] = g_config.btAddr;
+  doc["printerType"] = g_config.printerType;
+  doc["bixolonAddr"] = g_config.bixolonAddr;
+  doc["bixolonPin"] = g_config.bixolonPin;
+  doc["bixolonChannel"] = g_config.bixolonChannel;
+  doc["bixolonFeedMm"] = g_config.bixolonFeedMm;
   doc["rollWidthMm"] = g_config.rollWidthMm;
   doc["printWidthMm"] = g_config.printWidthMm;
   doc["labelHeightMm"] = g_config.labelHeightMm;

@@ -1,0 +1,9 @@
+# BambuTagger-LabelBuddy partition table for 4 MB ESP32 flash.
+# Two large OTA app slots (0x1F0000 = 2,031,616 bytes) because the unified
+# firmware contains both NimBLE (CT221B) and Bluedroid Classic SPP (Bixolon).
+# Name,   Type, SubType, Offset,   Size, Flags
+nvs,      data, nvs,     0x9000,   0x5000,
+otadata,  data, ota,     0xe000,   0x2000,
+app0,     app,  ota_0,   0x10000,  0x1F0000,
+app1,     app,  ota_1,   0x200000, 0x1F0000,
+spiffs,   data, spiffs,  0x3F0000, 0x10000,

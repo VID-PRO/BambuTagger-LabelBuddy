@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "app_state.h"
+#include "bixolon_printer.h"
 #include "config.h"
 #include "test_pattern.h"
 
@@ -22,6 +23,44 @@ void copyText(char* dst, size_t dstSize, const char* src) {
   if (!src) src = "";
   strncpy(dst, src, dstSize - 1);
   dst[dstSize - 1] = '\0';
+}
+
+bool isBixolonTarget() { return g_config.printerType == PRINTER_BIXOLON_SPP_R200II; }
+
+const char* targetDisplayName() {
+  return isBixolonTarget() ? "Bixolon SPP-R200II" : "CT221B";
+}
+
+bool printerIsConnected() {
+  return isBixolonTarget() ? g_bixolon.isConnected() : g_ble.isConnected();
+}
+
+bool printerEnsureConnected() {
+  return isBixolonTarget() ? g_bixolon.ensureConnected() : g_ble.ensureConnected();
+}
+
+void printerDisconnect() {
+  if (isBixolonTarget()) {
+    g_bixolon.disconnect();
+  } else {
+    g_ble.disconnect();
+  }
+}
+
+void printerIdlePoll() {
+  if (isBixolonTarget()) {
+    g_bixolon.idlePoll();
+  } else {
+    g_ble.idlePoll();
+  }
+}
+
+bool printerPrintBitmap(const labelbuddy::TargetConfig& target, uint16_t widthBytes, uint16_t rows,
+                        const uint8_t* bitmap, size_t bitmapLen) {
+  if (isBixolonTarget()) {
+    return g_bixolon.printBitmap(target, widthBytes, rows, bitmap, bitmapLen);
+  }
+  return g_ble.printBitmap(target, widthBytes, rows, bitmap, bitmapLen);
 }
 
 }  // namespace
@@ -45,16 +84,29 @@ void PrintServer::taskEntry(void* arg) {
 
 void PrintServer::taskLoop() {
   for (;;) {
-    // Pause printing and release the BLE link while a GitHub OTA update is
-    // being checked or downloaded: the TLS stack needs the heap and the flash
-    // must not be written while the printer is streaming.
-    if (stateSnapshot().otaBusy) {
-      if (g_ble.isConnected()) {
+    const RuntimeState loopState = stateSnapshot();
+    // Pause printing and release the Bluetooth link while a GitHub OTA update
+    // is being checked or downloaded: the TLS stack needs the heap and the
+    // flash must not be written while the printer is streaming.
+    if (loopState.otaBusy) {
+      if (isBixolonTarget()) {
+        if (g_bixolon.isConnected()) {
+          logPrintf("OTA laeuft - Bixolon-Verbindung wird voruebergehend getrennt");
+          g_bixolon.disconnect();
+        }
+      } else if (g_ble.isConnected()) {
         logPrintf("OTA laeuft - BLE-Verbindung wird voruebergehend getrennt");
         g_ble.disconnect();
       }
-      // Only signal readiness after disconnect() has fully released the client;
-      // the OTA task deinitializes NimBLE right after this flag is set.
+      // Only signal readiness after disconnect() has fully released the link;
+      // the OTA task deinitializes the Bluetooth stack right after this flag.
+      otaBlePaused_ = true;
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
+    }
+    if (loopState.btScanBusy) {
+      // Web UI runs a Classic Bluetooth inquiry; keep the printer task away
+      // from the SPP connection until the scan has finished.
       otaBlePaused_ = true;
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
@@ -69,8 +121,8 @@ void PrintServer::taskLoop() {
       continue;
     }
 
-    if (g_ble.isConnected()) {
-      g_ble.idlePoll();
+    if (printerIsConnected()) {
+      printerIdlePoll();
       bleRetryDelayMs_ = 3000;
       reconnectNow_ = false;
     } else {
@@ -79,7 +131,7 @@ void PrintServer::taskLoop() {
         const bool forced = reconnectNow_;
         reconnectNow_ = false;
         lastBleAttemptMs_ = now;
-        if (g_ble.ensureConnected()) {
+        if (printerEnsureConnected()) {
           bleRetryDelayMs_ = 3000;
         } else {
           bleRetryDelayMs_ = std::min<uint32_t>(15000, bleRetryDelayMs_ + 2000);
@@ -95,6 +147,18 @@ void PrintServer::taskLoop() {
 
 void PrintServer::handleIdleRequests() {
   RuntimeState s = stateSnapshot();
+  if (s.bixolonCalibrateRequested) {
+    stateLock();
+    stateData().bixolonCalibrateRequested = false;
+    stateUnlock();
+    if (isBixolonTarget()) {
+      if (!printerIsConnected()) {
+        logPrintf("Bixolon-Kalibrierung nicht moeglich: Drucker nicht verbunden");
+      } else if (!g_bixolon.calibrateLabel()) {
+        stateSetError("Bixolon-Kalibrierung konnte nicht gesendet werden");
+      }
+    }
+  }
   if (!s.reconnectRequested && !s.forgetRequested) return;
 
   const bool forget = s.forgetRequested;
@@ -104,15 +168,23 @@ void PrintServer::handleIdleRequests() {
   stateUnlock();
 
   if (forget) {
-    if (g_config.btAddr[0] != '\0') {
-      g_config.btAddr[0] = '\0';
-      configSave();
+    if (isBixolonTarget()) {
+      if (g_config.bixolonAddr[0] != '\0') {
+        g_config.bixolonAddr[0] = '\0';
+        configSave();
+      }
+      logPrintf("Gespeicherte Bixolon-Adresse geloescht");
+    } else {
+      if (g_config.btAddr[0] != '\0') {
+        g_config.btAddr[0] = '\0';
+        configSave();
+      }
+      logPrintf("Gespeicherte BLE-Adresse geloescht, suche CT221B erneut");
     }
-    logPrintf("Gespeicherte BLE-Adresse geloescht, suche CT221B erneut");
   } else {
-    logPrintf("BLE-Verbindung wird auf Wunsch neu aufgebaut");
+    logPrintf("%s-Verbindung wird auf Wunsch neu aufgebaut", targetDisplayName());
   }
-  g_ble.disconnect();
+  printerDisconnect();
   lastBleAttemptMs_ = 0;
   bleRetryDelayMs_ = 3000;
   reconnectNow_ = true;
@@ -234,10 +306,21 @@ void PrintServer::onPageBegin(const labelbuddy::QLPageHeader& h) {
   const labelbuddy::TargetConfig target = configTarget(g_config);
   converter_.setTarget(target);
 
+  // Bixolon: for 0-degree pages stream rows straight to the ESC/POS raster
+  // stream instead of allocating the full 9.6 kB label bitmap.
+  streamingBixolon_ = isBixolonTarget() && !labelbuddy::willRotate(target, *tape_, h.rasterLines);
+  rasterStarted_ = false;
+  streamRows_ = target.outHeightRows();
+  converter_.setRowSink(streamingBixolon_ ? this : nullptr);
+
   std::string err;
   pageOk_ = converter_.beginPage(*tape_, h.rasterLines, h.highRes, &err);
   pageError_[0] = '\0';
   if (!pageOk_) {
+    if (streamingBixolon_ && rasterStarted_) g_bixolon.abortRaster();
+    streamingBixolon_ = false;
+    rasterStarted_ = false;
+    converter_.setRowSink(nullptr);
     copyText(pageError_, sizeof(pageError_), err.empty() ? "Seite konnte nicht vorbereitet werden" : err.c_str());
     logPrintf("QL-Seite abgelehnt: %s", pageError_);
     return;
@@ -265,9 +348,22 @@ void PrintServer::onZeroLine() {
   if (pageOk_) converter_.addZeroLine();
 }
 
+bool PrintServer::emitRow(const uint8_t* row, uint16_t widthBytes) {
+  if (!streamingBixolon_) return false;
+  if (!rasterStarted_) {
+    if (!g_bixolon.beginRaster(streamRows_)) return false;
+    rasterStarted_ = true;
+  }
+  return g_bixolon.writeRasterRow(row, widthBytes);
+}
+
 void PrintServer::onPageEnd(bool finalPage) {
   (void)finalPage;
   if (!pageOk_) {
+    if (streamingBixolon_ && rasterStarted_) g_bixolon.abortRaster();
+    streamingBixolon_ = false;
+    rasterStarted_ = false;
+    converter_.setRowSink(nullptr);
     stateSetError(pageError_[0] ? pageError_ : "QL-Seite konnte nicht verarbeitet werden");
     sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2System);
     pageOk_ = true;
@@ -277,8 +373,13 @@ void PrintServer::onPageEnd(bool finalPage) {
 
   const labelbuddy::ConvertStats stats = converter_.finishPage();
   if (!stats.ok) {
+    if (streamingBixolon_ && rasterStarted_) g_bixolon.abortRaster();
+    streamingBixolon_ = false;
+    rasterStarted_ = false;
+    converter_.setRowSink(nullptr);
     stateSetError(stats.error ? stats.error : "QL-Seite konnte nicht umgewandelt werden");
     sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2System);
+    converter_.releaseBuffers();
     pageOk_ = true;
     return;
   }
@@ -288,26 +389,43 @@ void PrintServer::onPageEnd(bool finalPage) {
   }
 
   const labelbuddy::TargetConfig target = converter_.target();
-  logPrintf("Druck: QL %s, %u Zeilen -> CT221B %ux%u mm, Inhalt %ux%u dots bei (%u,%u), Faktor %.2f", tape_->id,
-            stats.declaredRows, target.printWidthMm, target.labelHeightMm, stats.contentWidth, stats.contentHeight,
-            stats.offsetX, stats.offsetY, stats.scale);
+  logPrintf("Druck: QL %s, %u Zeilen -> %s %ux%u mm, Inhalt %ux%u dots bei (%u,%u), Faktor %.2f%s", tape_->id,
+            stats.declaredRows, targetDisplayName(), target.printWidthMm, target.labelHeightMm, stats.contentWidth,
+            stats.contentHeight, stats.offsetX, stats.offsetY, stats.scale,
+            streamingBixolon_ ? " (Streaming)" : "");
 
-  if (!g_ble.isConnected()) {
-    logPrintf("CT221B nicht verbunden, versuche Verbindung aufzubauen...");
-    g_ble.ensureConnected();
+  bool ok = false;
+  if (streamingBixolon_) {
+    ok = g_bixolon.endRaster(target.mediaMode);
+  } else {
+    if (!printerIsConnected()) {
+      logPrintf("%s nicht verbunden, versuche Verbindung aufzubauen...", targetDisplayName());
+      printerEnsureConnected();
+    }
+    if (!printerIsConnected()) {
+      char msg[96];
+      snprintf(msg, sizeof(msg), "%s nicht verbunden - Druckauftrag verworfen", targetDisplayName());
+      stateSetError(msg);
+      sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2CommError);
+      converter_.setRowSink(nullptr);
+      converter_.releaseBuffers();
+      pageOk_ = true;
+      return;
+    }
+    ok = printerPrintBitmap(target, converter_.widthBytes(), converter_.rows(), converter_.bitmap().data(),
+                            converter_.bitmap().size());
   }
-  if (!g_ble.isConnected()) {
-    stateSetError("CT221B nicht verbunden - Druckauftrag verworfen");
-    sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2CommError);
-    pageOk_ = true;
-    return;
-  }
-
-  const bool ok = g_ble.printBitmap(target, converter_.widthBytes(), converter_.rows(), converter_.bitmap().data(),
-                                    converter_.bitmap().size());
+  const bool wasStreaming = streamingBixolon_;
+  streamingBixolon_ = false;
+  rasterStarted_ = false;
+  converter_.setRowSink(nullptr);
   if (!ok) {
-    stateSetError("Uebertragung an den CT221B fehlgeschlagen");
+    char msg[120];
+    snprintf(msg, sizeof(msg), "Uebertragung an den %s fehlgeschlagen", targetDisplayName());
+    (void)wasStreaming;
+    stateSetError(msg);
     sendStatus(labelbuddy::kQlStatusError, 0, labelbuddy::kQlError2CommError);
+    converter_.releaseBuffers();
     pageOk_ = true;
     return;
   }
@@ -332,6 +450,7 @@ void PrintServer::onPageEnd(bool finalPage) {
   st.lastError[0] = '\0';
   stateUnlock();
 
+  converter_.releaseBuffers();
   sendStatus(labelbuddy::kQlStatusCompleted);
   pageOk_ = true;
   pageError_[0] = '\0';
@@ -356,10 +475,11 @@ void PrintServer::tryTestPrint() {
   stateUnlock();
 
   logPrintf("Testdruck angefordert");
-  if (!g_ble.isConnected()) {
+  if (!printerIsConnected()) {
     const RuntimeState cur = stateSnapshot();
     char msg[128];
-    snprintf(msg, sizeof(msg), "CT221B nicht verbunden%s%s", cur.lastError[0] ? ": " : "", cur.lastError);
+    snprintf(msg, sizeof(msg), "%s nicht verbunden%s%s", targetDisplayName(), cur.lastError[0] ? ": " : "",
+             cur.lastError);
     setTestResult(false, msg);
     logPrintf("Testdruck nicht moeglich: %s", msg);
     return;
@@ -370,10 +490,11 @@ void PrintServer::tryTestPrint() {
   buildTestPattern(target, bitmap);
   const uint16_t wb = target.printWidthMm;
   const uint16_t rows = target.outHeightRows();
-  const bool ok = g_ble.printBitmap(target, wb, rows, bitmap.data(), bitmap.size());
+  const bool ok = printerPrintBitmap(target, wb, rows, bitmap.data(), bitmap.size());
   char msg[128];
   if (ok) {
-    snprintf(msg, sizeof(msg), "Testetikett %ux%u mm an CT221B gesendet", target.printWidthMm, target.labelHeightMm);
+    snprintf(msg, sizeof(msg), "Testetikett %ux%u mm an %s gesendet", target.printWidthMm, target.labelHeightMm,
+             targetDisplayName());
     logPrintf("%s", msg);
     stateLock();
     RuntimeState& st = stateData();
@@ -390,7 +511,7 @@ void PrintServer::tryTestPrint() {
     stateUnlock();
     setTestResult(true, msg);
   } else {
-    snprintf(msg, sizeof(msg), "Testdruck fehlgeschlagen (BLE-Uebertragung)");
+    snprintf(msg, sizeof(msg), "Testdruck fehlgeschlagen (%s-Uebertragung)", targetDisplayName());
     setTestResult(false, msg);
     stateSetError(msg);
   }

@@ -48,6 +48,8 @@ struct RuntimeState {
   bool reconnectRequested = false;
   bool forgetRequested = false;
   bool rebootRequested = false;
+  bool bixolonCalibrateRequested = false;
+  bool btScanBusy = false;
 
   // GitHub firmware update (OTA)
   bool otaBusy = false;
@@ -68,6 +70,7 @@ void stateSetBlePhase(uint8_t phase);
 void stateSetBleConnected(bool connected);
 void stateSetError(const char* msg);
 void stateSetInfo(const char* fmt, ...);
+void stateOtaSavePersist();
 
 // ---------------------------------------------------------------- log ring
 void logPrintf(const char* fmt, ...);
