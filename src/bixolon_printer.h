@@ -31,7 +31,7 @@ class BixolonPrinter {
   // Streaming variant for non-rotated pages: starts the GS v 0 header, accepts
   // one 1-bpp row at a time (0 = black, 1 = white, widthBytes bytes) and sends
   // the footer at the end. Avoids buffering the full label bitmap in RAM.
-  bool beginRaster(uint16_t totalRows);
+  bool beginRaster(uint16_t totalRows, uint8_t mediaMode);
   bool writeRasterRow(const uint8_t* srcRow, uint16_t srcWidthBytes);
   bool endRaster(uint8_t mediaMode);
   void abortRaster();
@@ -48,6 +48,7 @@ class BixolonPrinter {
 
  private:
   bool connectNow();
+  bool sendInitMode(uint8_t mediaMode);
   bool writeAll(const uint8_t* data, size_t len);
   void setFailure(const char* msg);
   void handleDisconnect();

@@ -187,14 +187,20 @@ bool BixolonPrinter::connectNow() {
   logPrintf("Bixolon SPP-R200II verbunden [%s]%s", addrText,
             g_config.mediaMode == 2 ? " - Receipt-Modus (Endlos)" : " - Label-Modus (Gap/Schwarzmarke)");
 
-  const std::vector<uint8_t> mode = labelbuddy::buildBixolonModeCommand(g_config.mediaMode);
-  if (!writeAll(mode.data(), mode.size())) {
+  if (!sendInitMode(g_config.mediaMode)) {
     setFailure("Bixolon: Modusbefehl fehlgeschlagen");
     handleDisconnect();
     if (initialized_) s_bt.disconnect();
     return false;
   }
   vTaskDelay(pdMS_TO_TICKS(100));
+  return true;
+}
+
+bool BixolonPrinter::sendInitMode(uint8_t mediaMode) {
+  const std::vector<uint8_t> cmd = labelbuddy::buildBixolonInitCommand(mediaMode);
+  if (!writeAll(cmd.data(), cmd.size())) return false;
+  vTaskDelay(pdMS_TO_TICKS(50));
   return true;
 }
 
@@ -211,6 +217,7 @@ bool BixolonPrinter::printBitmap(const labelbuddy::TargetConfig& cfg, uint16_t w
     return false;
   }
   if (!ensureConnected()) return false;
+  if (!sendInitMode(cfg.mediaMode)) return false;
 
   uint32_t row = 0;
   while (row < rows) {
@@ -244,9 +251,10 @@ bool BixolonPrinter::printBitmap(const labelbuddy::TargetConfig& cfg, uint16_t w
   return true;
 }
 
-bool BixolonPrinter::beginRaster(uint16_t totalRows) {
+bool BixolonPrinter::beginRaster(uint16_t totalRows, uint8_t mediaMode) {
   if (totalRows == 0) return false;
   if (!ensureConnected()) return false;
+  if (!sendInitMode(mediaMode)) return false;
   rasterActive_ = true;
   rasterTotalRows_ = totalRows;
   rasterRowsSent_ = 0;

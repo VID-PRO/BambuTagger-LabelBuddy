@@ -598,7 +598,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="field"><label class="field-label" for="bixolonAddr">Bluetooth-Adresse</label><input class="input mono" type="text" id="bixolonAddr" maxlength="17" placeholder="aa:bb:cc:dd:ee:ff"></div>
                 <div class="field"><label class="field-label" for="bixolonPin">Pairing-PIN</label><input class="input" type="text" id="bixolonPin" maxlength="16" placeholder="0000"></div>
                 <div class="field"><label class="field-label" for="bixolonChannel">SPP-Kanal (0 = automatisch)</label><input class="input" type="number" id="bixolonChannel" min="0" max="30" step="1"></div>
-                <div class="field"><label class="field-label" for="bixolonFeedMm">Vorschub nach Bon (mm)</label><input class="input" type="number" id="bixolonFeedMm" min="0" max="31" step="1"></div>
+                <div class="field"><label class="field-label" for="bixolonFeedMm">Vorschub nach Druck (mm)</label><input class="input" type="number" id="bixolonFeedMm" min="0" max="31" step="1"></div>
               </div>
               <div class="btnrow">
                 <button type="button" id="btnBtScan" class="btn btn-outline btn-sm">Bluetooth-Geräte suchen</button>

@@ -27,10 +27,14 @@ void buildEscPosRasterRow(const uint8_t* src, uint16_t srcWidthBytes,
 // feed to the next label.
 std::vector<uint8_t> buildEscPosRasterFooter(uint8_t mediaMode, uint8_t feedMm);
 
-// BS L L (label mode, gap/black mark) or BS L R (receipt mode, continuous).
-std::vector<uint8_t> buildBixolonModeCommand(uint8_t mediaMode);
+// ESC @ (initialize printer, clears the print buffer and returns to the
+// power-on default = receipt mode) followed by BS L L when label mode is
+// requested. BS L L is only valid in receipt mode; sending BS L R in receipt
+// mode would leave characters in the print buffer and corrupt GS v 0.
+std::vector<uint8_t> buildBixolonInitCommand(uint8_t mediaMode);
 
-// BS L L + BS L A: enter label mode and run auto calibration (feeds 3 labels).
+// ESC @ + BS L L + BS L A: reset to receipt, enter label mode, auto-calibrate
+// (feeds 3 labels).
 std::vector<uint8_t> buildBixolonCalibrateCommand();
 
 }  // namespace labelbuddy

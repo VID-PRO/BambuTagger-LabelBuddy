@@ -99,7 +99,7 @@ Nach dem Speichern startet der Atom Lite neu und initialisiert nur den Funkstack
 
 Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der Weboberfläche auslösen. Details und die Bandtabelle stehen unter [BambuTagger / Bambuddy einrichten](#bambutagger--bambuddy-einrichten).
 
-**Projektstatus:** Auf einem M5Stack Atom Lite verifiziert mit **CT221B-R2RF** (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium) und **Bixolon SPP-R200II** (Bluetooth-Classic-SPP-Verbindung, ESC/POS-Testetikett, QL-600-Rasteraufträge im Label- und Receipt-Modus mit 57-mm-Bonrolle). Host-Unit-Tests: **449 Prüfungen, 0 Fehler**.
+**Projektstatus:** Auf einem M5Stack Atom Lite verifiziert mit **CT221B-R2RF** (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium) und **Bixolon SPP-R200II** (Bluetooth-Classic-SPP-Verbindung, ESC/POS-Testetikett, QL-600-Rasteraufträge im Label- und Receipt-Modus mit 57-mm-Bonrolle). Host-Unit-Tests: **455 Prüfungen, 0 Fehler**.
 
 ---
 
@@ -276,7 +276,7 @@ automatisch zu jedem **veröffentlichten GitHub-Release**:
 1. Auf GitHub ein Release mit einem semantischen Tag anlegen und veröffentlichen, z. B. **`v1.0.0`**
    (Schema `vX.Y.Z`; die Firmware übernimmt die Version ohne `v`, also `1.0.0`).
 2. Die Action läuft automatisch und führt aus:
-   * Host-Unit-Tests (`449 checks, 0 failures`)
+   * Host-Unit-Tests (`455 checks, 0 failures`)
    * Prüfung, ob Logo/Favicons in `src/web_assets.*` aktuell sind
    * Firmware-Build für `m5stack-atom` inkl. Versionsstempel aus dem Tag (`scripts/version.py` → `src/build_version.h`)
    * Factory-Image, App-Image und OTA-Manifest (`firmware.json` mit Version, Größe und SHA-256)
@@ -408,7 +408,7 @@ Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 �
      (max. 48 mm), Etikettenhöhe z. B. `30 mm`. Nach dem Speichern/Neustart und Verbinden einmal **Label kalibrieren**
      drücken – der SPP-R200II zieht dabei 3 Etiketten ein und speichert die Gap-Erkennung. Alternativ den Drucker vorab
      per Taste/Utility in den Label-Modus versetzen und kalibrieren.
-   * **Endlos / Quittung** → Receipt-Modus für 58-mm-Endlospapier. Die Etikettenhöhe bestimmt die Bildhöhe; nach dem
+   * **Endlos / Quittung** → Receipt-Modus für 57-/58-mm-Endlospapier (z. B. Rollenbreite `57 mm`, Druckbreite `48 mm`, Etikettenhöhe `30 mm`). Die Etikettenhöhe bestimmt die Bildhöhe; nach dem
      Druck wird um die eingestellten **Millimeter** (Standard 3 mm, `ESC J 24`) vorgeschoben.
 4. **Speichern & neu starten**. Der Atom Lite initialisiert nun Bluetooth Classic (SPP-Master) statt BLE und verbindet
    sich automatisch mit dem Bixolon. Der Testdruck sendet ein 40 × 30 mm Rasterbild im ESC/POS-Format; das Bitmap wird
@@ -471,7 +471,7 @@ Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png`
 | Bixolon-Adresse | – | Bluetooth-Classic-Adresse `aa:bb:cc:dd:ee:ff` des SPP-R200II |
 | Pairing-PIN | `0000` | PIN für die Classic-Bluetooth-Kopplung |
 | SPP-Kanal | `0` | `0` = automatisch per SDP ermitteln, sonst fester Kanal 1–30 |
-| Vorschub nach Bon | `3 mm` | Receipt-Modus: Papiervorschub nach jedem Rasterbild in mm (0–31, umgesetzt als `ESC J n` mit 0,125-mm-Schritten) |
+| Vorschub nach Druck | `3 mm` | Receipt-Modus: Papiervorschub nach jedem Rasterbild in mm (0–31, umgesetzt als `ESC J n` mit 0,125-mm-Schritten) |
 
 ---
 
@@ -539,9 +539,13 @@ Pro Etikett wird ein ESC/POS-Rasterbild gesendet:
 ```text
 GS v 0 0 48 0 <rowsL> <rowsH>      (1D 76 30 00 30 00 ...)
 <48 Byte pro Zeile, 1 = schwarz, 0 = weiß>
-Label-Modus:   BS L L (08 4C 4C) beim Verbinden, nach dem Bild CR (0D)
-Receipt-Modus: BS L R (08 4C 52) beim Verbinden, nach dem Bild ESC J n (1B 4A n, 0,125-mm-Punkte)
-Kalibrieren:   BS L L + BS L A (08 4C 4C 08 4C 41) – zieht 3 Etiketten ein
+Initialisieren: ESC @ (1B 40) vor jedem Druck – leert den Druckpuffer und setzt den
+                Standardmodus (Receipt). BS L R wird bewusst NICHT gesendet, weil es im
+                Receipt-Modus ungültig ist und sonst Zeichen im Puffer landen (GS v 0 würde
+                die Rasterdaten dann als Text drucken).
+Label-Modus:    ESC @ + BS L L (1B 40 08 4C 4C), nach dem Bild CR (0D)
+Receipt-Modus:  nur ESC @, nach dem Bild ESC J n (1B 4A n, 0,125-mm-Punkte)
+Kalibrieren:    ESC @ + BS L L + BS L A (1B 40 08 4C 4C 08 4C 41) – zieht 3 Etiketten ein
 ```
 
 * **Bitwertung:** Die QL-Konverter-Bitmap nutzt `0` = schwarz, `1` = weiß; für ESC/POS wird jedes Bit invertiert
@@ -552,11 +556,11 @@ Kalibrieren:   BS L L + BS L A (08 4C 4C 08 4C 41) – zieht 3 Etiketten ein
 * **Streaming (0°/Auto ohne 90°-Drehung):** Der QL-Konverter sendet jede fertige Ausgabezeile direkt in den
   ESC/POS-Rasterstrom, statt die 9,6 kB große Ziel-Bitmap (40 × 240 Byte) zu puffern. Das hält den Heap auch bei
   direkt aufeinanderfolgenden Aufträgen frei. Bei 90°-Drehung wird weiterhin ein Bitmap benötigt (mehr RAM).
-* **Label-Modus (Gap/Schwarzmarken):** Beim Verbinden wird `BS L L` gesendet; nach jedem Bild `CR`, das laut
+* **Label-Modus (Gap/Schwarzmarken):** Vor jedem Druck wird `ESC @` + `BS L L` gesendet (setzt den Puffer zurück und schaltet in den Label-Modus); nach jedem Bild `CR`, das laut
   Bixolon-Befehlssatz bis zur nächsten Druckposition (nächstes Etikett) vorschiebt. Nach dem ersten Umschalten in den
   Label-Modus einmal kalibrieren (`BS L A`), damit der Reflexionssensor die Etikettenlücke sicher erkennt; die
   Weboberfläche bietet dafür **Label kalibrieren** (nur bei Gap/Schwarzmarken).
-* **Receipt-Modus (Endlos / Quittung):** `BS L R` beim Verbinden; nach jedem Bild `ESC J n` (Drucken und um n Punkte
+* **Receipt-Modus (Endlos / Quittung):** Vor jedem Druck genügt `ESC @` (Standardmodus ist Receipt; `BS L R` ist dort ungültig und würde den Puffer verschmutzen); nach jedem Bild `ESC J n` (Drucken und um n Punkte
   vorschieben, 0,125 mm pro Punkt) mit dem konfigurierten Vorschub in mm (Standard 3 mm = 24 Punkte). Die
   Etikettenhöhe bestimmt die Höhe des Rasterbilds.
 * **Kopplung:** Pairing-PIN wird über `BluetoothSerial::setPin()` gesetzt (Standard `0000`), SPP-Kanal `0` ermittelt
@@ -611,7 +615,7 @@ g++ -std=c++17 -Wall -Wextra -Werror -Isrc test/test_core.cpp src/ql_protocol.cp
 cl /nologo /std:c++17 /EHsc /W3 /I src test\test_core.cpp src\ql_protocol.cpp src\bixolon_protocol.cpp /Fe:test_core.exe && test_core.exe
 ```
 
-Erwartete Ausgabe: `449 checks, 0 failures` (Stand dieses Projekts).
+Erwartete Ausgabe: `455 checks, 0 failures` (Stand dieses Projekts).
 
 ### Firmware bauen
 

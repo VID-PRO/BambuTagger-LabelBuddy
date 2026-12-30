@@ -351,7 +351,7 @@ void PrintServer::onZeroLine() {
 bool PrintServer::emitRow(const uint8_t* row, uint16_t widthBytes) {
   if (!streamingBixolon_) return false;
   if (!rasterStarted_) {
-    if (!g_bixolon.beginRaster(streamRows_)) return false;
+    if (!g_bixolon.beginRaster(streamRows_, g_config.mediaMode)) return false;
     rasterStarted_ = true;
   }
   return g_bixolon.writeRasterRow(row, widthBytes);

@@ -748,12 +748,12 @@ void testBixolonProtocol() {
   CHECK(buildEscPosRasterFooter(2, 3) == (std::vector<uint8_t>{0x1B, 0x4A, 24}));
   CHECK(buildEscPosRasterFooter(2, 0) == (std::vector<uint8_t>{0x1B, 0x4A, 0}));
 
-  // Mode and calibration commands (BS L L / BS L R / BS L A).
-  CHECK(buildBixolonModeCommand(0) == (std::vector<uint8_t>{0x08, 0x4C, 0x4C}));
-  CHECK(buildBixolonModeCommand(1) == (std::vector<uint8_t>{0x08, 0x4C, 0x4C}));
-  CHECK(buildBixolonModeCommand(2) == (std::vector<uint8_t>{0x08, 0x4C, 0x52}));
+  // Init/mode commands: ESC @ (default receipt) + BS L L for label mode.
+  CHECK(buildBixolonInitCommand(0) == (std::vector<uint8_t>{0x1B, 0x40, 0x08, 0x4C, 0x4C}));
+  CHECK(buildBixolonInitCommand(1) == (std::vector<uint8_t>{0x1B, 0x40, 0x08, 0x4C, 0x4C}));
+  CHECK(buildBixolonInitCommand(2) == (std::vector<uint8_t>{0x1B, 0x40}));
   CHECK(buildBixolonCalibrateCommand() ==
-        (std::vector<uint8_t>{0x08, 0x4C, 0x4C, 0x08, 0x4C, 0x41}));
+        (std::vector<uint8_t>{0x1B, 0x40, 0x08, 0x4C, 0x4C, 0x08, 0x4C, 0x41}));
 }
 
 struct CollectSink : QLRowSink {
@@ -804,6 +804,23 @@ void testStreamingMatchesBuffered() {
   CHECK_EQ_INT(streamed.bitmap().size(), 0u);
   CHECK_EQ_INT(sink.rows.size(), 40u * 240u);
   CHECK(sink.rows == buffered.bitmap());
+
+  // Same check with the Bixolon default width 48 mm (384 dots) and receipt mode.
+  TargetConfig wide = cfg; wide.printWidthMm = 48; wide.rollWidthMm = 57; wide.mediaMode = 2;
+  QLPageConverter bufferedWide;
+  bufferedWide.setTarget(wide);
+  CHECK(bufferedWide.beginPage(*tape, kLines, false, &err));
+  for (uint32_t y = 0; y < kLines; ++y) bufferedWide.addLine(raw.data() + y * 90);
+  CHECK(bufferedWide.finishPage().ok);
+  CollectSink sinkWide;
+  QLPageConverter streamedWide;
+  streamedWide.setTarget(wide);
+  streamedWide.setRowSink(&sinkWide);
+  CHECK(streamedWide.beginPage(*tape, kLines, false, &err));
+  for (uint32_t y = 0; y < kLines; ++y) streamedWide.addLine(raw.data() + y * 90);
+  CHECK(streamedWide.finishPage().ok);
+  CHECK_EQ_INT(sinkWide.rows.size(), 48u * 240u);
+  CHECK(sinkWide.rows == bufferedWide.bitmap());
 }
 
 void testParserIgnoresNoiseAndReset() {

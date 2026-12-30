@@ -44,16 +44,19 @@ std::vector<uint8_t> buildEscPosRasterFooter(uint8_t mediaMode, uint8_t feedMm) 
   return {0x0D};  // CR: in label mode feeds to the next label position
 }
 
-std::vector<uint8_t> buildBixolonModeCommand(uint8_t mediaMode) {
-  if (mediaMode == 2) {
-    return {0x08, 0x4C, 0x52};  // BS L R: select receipt mode
+std::vector<uint8_t> buildBixolonInitCommand(uint8_t mediaMode) {
+  std::vector<uint8_t> out = {0x1B, 0x40};  // ESC @: clear buffer, default mode
+  if (mediaMode != 2) {
+    out.push_back(0x08);  // BS L L: select label mode (valid in receipt mode)
+    out.push_back(0x4C);
+    out.push_back(0x4C);
   }
-  return {0x08, 0x4C, 0x4C};  // BS L L: select label mode
+  return out;
 }
 
 std::vector<uint8_t> buildBixolonCalibrateCommand() {
-  // Enter label mode, then auto calibration (the printer feeds 3 labels).
-  return {0x08, 0x4C, 0x4C, 0x08, 0x4C, 0x41};
+  // Reset to receipt, enter label mode, then auto calibration (feeds 3 labels).
+  return {0x1B, 0x40, 0x08, 0x4C, 0x4C, 0x08, 0x4C, 0x41};
 }
 
 }  // namespace labelbuddy
