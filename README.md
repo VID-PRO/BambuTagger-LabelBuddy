@@ -2,24 +2,97 @@
   <img src="Logo/klein.png" alt="BambuTagger" width="220">
 </p>
 
-# BambuTagger-LabelBuddy
+<h1 align="center">BambuTagger-LabelBuddy</h1>
 
-**Ein M5Stack Atom Lite als Brücke zwischen Brother QL-600 (Netzwerk / TCP 9100) und Clabel CT221B (Bluetooth LE).**
+<p align="center">
+  <strong>Brother QL-600 (network / TCP 9100) → Clabel CT221B (Bluetooth LE) label printer bridge</strong><br>
+  One M5Stack Atom Lite · WLAN + BLE · QL-600 emulation · CT221B TSPL output · GitHub OTA · BambuTagger-Gateway-style web UI
+</p>
 
-BambuTagger/Bambuddy (und jeder andere Treiber, der einen Brother QL-600 über Port 9100 anspricht)druckt auf einem
-virtuellen QL-600. Der Atom Lite nimmt den Brother-Rasterdruckauftrag entgegen, wandelt jede Seite in ein
-CT221B-Bitmap um und schickt es per BLE an den CT221B. Der CT221B erscheint dabei für den Client wie ein
-QL-600 mit dem in der Weboberfläche gewählten Band.
+<p align="center">
+  <a href="https://www.bambutagger.de"><img alt="BambuTagger" src="https://img.shields.io/badge/BambuTagger-Project-00C64D?style=flat-square"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-ESP32--PICO--D4%20%28Atom%20Lite%29-2D2D2D?style=flat-square">
+  <img alt="Framework" src="https://img.shields.io/badge/Framework-Arduino-00979D?style=flat-square">
+  <img alt="Web UI" src="https://img.shields.io/badge/Web_UI-Embedded%20HTML%2FCSS%2FJS-61DAFB?style=flat-square">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square"></a>
+  <a href="https://ko-fi.com/bambutagger"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white"></a>
+</p>
 
-> Kein offizielles Produkt von Brother, Clabel, M5Stack oder Bambu Lab. Nur in einem vertrauenswürdigen LAN betreiben.
+<p align="center">
+  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-LabelBuddy web UI overview with bridge status, counters and live status rail" width="760"></a><br>
+  <sub><b>Web UI – Übersicht</b> – Bridge-Status, QL-600-Adresse, Kennzahlen und Live-Status-Leiste</sub>
+</p>
 
-**Projektstatus:** Auf einem M5Stack Atom Lite mit einem CT221B-R2RF verifiziert (BLE-Verbindung mit MTU 240 / 237 Byte
-Nutzlast, eingebautes Testetikett sowie QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band aus BambuTagger/Bambuddy).
-Die Host-Unit-Tests des Protokollkerns laufen mit 408 Prüfungen fehlerfrei.
+> [!NOTE]
+> Unabhängiges Community-Projekt – kein offizielles Produkt von Brother, Clabel, M5Stack oder Bambu Lab. Nur in einem vertrauenswürdigen LAN betreiben.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/printer.png"><img src="docs/screenshots/printer.png" alt="Printer page with virtual QL-600 tape, CT221B label settings, alignment and Bluetooth" width="380"></a><br>
+      <sub><b>Drucker</b> – virtuelles QL-600-Band, CT221B-Etikett, Ausrichtung, Einpassung und Bluetooth</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/network.png"><img src="docs/screenshots/network.png" alt="Network page with WiFi status, scan and hostname settings" width="380"></a><br>
+      <sub><b>Netzwerk</b> – WLAN-Status, Hotspot, Scan und Hostname</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/firmware.png"><img src="docs/screenshots/firmware.png" alt="Firmware page with system info, memory usage and GitHub one-click OTA" width="380"></a><br>
+      <sub><b>Firmware &amp; OTA</b> – Gerät/Version, RAM-/Flash-Auslastung und GitHub-Ein-Klick-Update</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/guide.png"><img src="docs/screenshots/guide.png" alt="Guide page with BambuTagger setup steps, media table and tips" width="380"></a><br>
+      <sub><b>Anleitung</b> – Einrichtung in BambuTagger/Bambuddy, Bandtabelle, Tipps und LED-/Tastenerklärung</sub>
+    </td>
+  </tr>
+</table>
+
+Die Screenshots stammen aus der echten Weboberfläche auf einem M5Stack Atom Lite mit verbundenem CT221B-R2RF.
+
+---
+
+## Quick Start
+
+### 1. Firmware flashen
+
+```bash
+pip install platformio
+pio run -e atom -t upload --upload-port COM5
+```
+
+Oder das Factory-Image `BambuTagger-LabelBuddy.bin` aus einem GitHub-Release ab Adresse `0x0` flashen (siehe [Flashen](#flashen)).
+
+### 2. Mit dem Atom Lite verbinden
+
+Nach dem ersten Start erzeugt der Atom Lite das WLAN **`BambuTagger-LabelBuddy`** (Passwort **`987654321`**). Verbinde dich damit und öffne **http://192.168.4.1/** im Browser. Unter **Netzwerk** das eigene 2,4-GHz-WLAN auswählen, speichern und neu starten.
+
+### 3. Drucker einrichten
+
+Auf der Seite **Drucker** das virtuelle QL-Band (Standard: **50 mm Endlosband**) und das CT221B-Etikett (z. B. 50 × 30 mm, Druckbreite 48 mm) einstellen. Der Atom Lite sucht automatisch per Bluetooth nach dem CT221B (`CT221B` im Namen); der Status wird in der Live-Status-Leiste grün angezeigt.
+
+### 4. BambuTagger / Bambuddy einrichten
+
+**Einstellungen → Filament → Label printer:**
+
+- **Printer type:** Brother QL (network)
+- **Address:** `bambutagger-labelbuddy.local:9100` oder `<IP-des-Atom-Lite>:9100`
+- **Model:** QL-600
+- **Loaded tape:** muss exakt dem virtuellen Band auf der Seite **Drucker** entsprechen
+
+Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der Weboberfläche auslösen. Details und die Bandtabelle stehen unter [BambuTagger / Bambuddy einrichten](#bambutagger--bambuddy-einrichten).
+
+**Projektstatus:** Auf einem M5Stack Atom Lite mit einem CT221B-R2RF verifiziert (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium). Host-Unit-Tests: **408 Prüfungen, 0 Fehler**.
 
 ---
 
 ## Funktionen
+
 
 | Bereich | Details |
 | --- | --- |
