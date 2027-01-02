@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-LabelBuddy web UI overview with bridge status, counters and live status rail" width="760"></a><br>
-  <sub><b>Web UI – Übersicht</b> – Bridge-Status, QL-600-Adresse, Kennzahlen und Live-Status-Leiste</sub>
+  <a href="docs/screenshots/mockup.png"><img src="docs/screenshots/mockup.png" alt="BambuTagger-LabelBuddy Mockup: 3D-gedrucktes kompaktes Gehäuse mit BambuTagger-Logo und LabelBuddy-Schriftzug" width="760"></a><br>
+  <sub><b>Mockup</b> — 3D-gedrucktes LabelBuddy-Gehäuse mit geprägtem BambuTagger-Logo und LabelBuddy-Schriftzug.</sub>
 </p>
 
 [English](README.md) | **Deutsch**
