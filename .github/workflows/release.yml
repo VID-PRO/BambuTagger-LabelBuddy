@@ -71,15 +71,10 @@ jobs:
           python tools/embed_assets.py
           git diff --exit-code -- src/web_assets.cpp src/web_assets.h
 
-      - name: Build Atom Lite firmware
-        run: pio run -e atom
-
-      - name: Build ESP32-S3 SuperMini firmware
-        run: pio run -e supermini
-
-      - name: Create factory images, app images and OTA manifests
+      - name: Build firmware and create factory images, app images and OTA manifests
         run: |
           mkdir -p dist
+          pio run -e atom -e supermini
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32* \
             -path '*/tools/partitions/boot_app0.bin' 2>/dev/null | head -1)
           echo "boot_app0: $BOOT_APP0"
