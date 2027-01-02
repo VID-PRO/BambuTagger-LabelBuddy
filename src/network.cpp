@@ -5,6 +5,7 @@
 #include <WiFi.h>
 
 #include "app_state.h"
+#include "board.h"
 #include "config.h"
 
 namespace {
@@ -35,7 +36,8 @@ void startMdns() {
   // Raw printing on port 9100 (like a network-attached QL-600).
   MDNS.addService("pdl-datastream", "tcp", 9100);
   MDNS.addServiceTxt("pdl-datastream", "tcp", "ty", "Brother QL-600");
-  MDNS.addServiceTxt("pdl-datastream", "tcp", "product", "(M5Stack Atom Lite CT221B Bridge)");
+  MDNS.addServiceTxt("pdl-datastream", "tcp", "product",
+                     String("(BambuTagger-LabelBuddy ") + LABELBUDDY_BOARD_NAME + " CT221B Bridge)");
   s_mdnsStarted = true;
   logPrintf("mDNS aktiv: http://%s.local (Druckport 9100)", g_config.hostname);
 }

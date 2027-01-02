@@ -369,7 +369,7 @@ table.tbl tr:first-child td{border-top:0}
       <main class="content">
         <div id="apBanner" class="banner hidden">
           <span class="dot"></span>
-          <span><b>Einrichtungsmodus:</b> Der Atom Lite stellt den Access Point <b id="apSsidTxt">BambuTagger-LabelBuddy</b> bereit
+          <span><b>Einrichtungsmodus:</b> Der <span class="js-board-short">Atom Lite</span> stellt den Access Point <b id="apSsidTxt">BambuTagger-LabelBuddy</b> bereit
           (Passwort <b id="apPassTxt">987654321</b>, Seite <b>http://192.168.4.1/</b>). WLAN-Daten eingeben und speichern –
           danach verbindet sich das Gerät mit deinem Heim-/Werkstatt-WLAN.</span>
         </div>
@@ -381,7 +381,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="page-header-copy">
                 <div class="eyebrow" id="heroEyebrow">Übersicht · QL-600-Emulation</div>
                 <h1 class="page-title">Ein Proxy. <span class="accent" id="heroTitleTarget">Aus Bluetooth Label Printer wird QL-600.</span></h1>
-                <p class="page-lead" id="heroLead">Der M5Stack Atom Lite nimmt Brother-QL-600-Druckdaten über WLAN auf Port 9100 entgegen,
+                <p class="page-lead" id="heroLead">Der <span class="js-board">M5Stack Atom Lite</span> nimmt Brother-QL-600-Druckdaten über WLAN auf Port 9100 entgegen,
                   wandelt jede Seite in ein 203-dpi-Bitmap um und sendet sie per Bluetooth an deinen Etikettendrucker.</p>
               </div>
             </header>
@@ -441,7 +441,7 @@ table.tbl tr:first-child td{border-top:0}
             <div class="card">
               <div class="card-head">
                 <div><div class="eyebrow">Protokoll</div><div class="card-title">Live-Protokoll</div>
-                  <div class="card-sub">Statusabfragen, Druckaufträge, Umwandlungswerte und Fehler des Atom Lite.</div></div>
+                  <div class="card-sub">Statusabfragen, Druckaufträge, Umwandlungswerte und Fehler des <span class="js-board-short">Atom Lite</span>.</div></div>
                 <div class="card-action"><button type="button" id="btnLogRefresh" class="btn btn-outline btn-sm">Aktualisieren</button></div>
               </div>
               <pre id="log" class="log-view">Lade Protokoll …</pre>
@@ -454,7 +454,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="page-header-copy">
                 <div class="eyebrow">QL-600 · Emulation</div>
                 <h1 class="page-title">QL-600 im <span class="accent">Netzwerk.</span></h1>
-                <p class="page-lead">Der Atom Lite meldet sich bei BambuTagger/Bambuddy als Brother QL-600. Lege hier fest, welches virtuelle Band an die Software gemeldet wird.</p>
+                <p class="page-lead">Der <span class="js-board-short">Atom Lite</span> meldet sich bei BambuTagger/Bambuddy als Brother QL-600. Lege hier fest, welches virtuelle Band an die Software gemeldet wird.</p>
               </div>
             </header>
 
@@ -505,16 +505,16 @@ table.tbl tr:first-child td{border-top:0}
             <div class="card">
               <div class="card-head">
                 <div><div class="eyebrow">Zielgerät</div><div class="card-title">Drucker auswählen</div>
-                  <div class="card-sub">Der Atom Lite unterstützt entweder den Clabel CT221B (Bluetooth LE, TSPL) oder den Bixolon SPP-R200II (Bluetooth Classic, ESC/POS).</div></div>
+                  <div class="card-sub" id="targetSupportSub">Der M5Stack Atom Lite unterstützt entweder den Clabel CT221B (Bluetooth LE, TSPL) oder den Bixolon SPP-R200II (Bluetooth Classic, ESC/POS).</div></div>
                 <span class="card-action badge badge-neutral">Bluetooth</span>
               </div>
               <div class="field" style="max-width:520px">
                 <label class="field-label" for="printerType">Zielgerät</label>
                 <select id="printerType" class="input">
                   <option value="0">Clabel CT221B – Bluetooth LE / TSPL</option>
-                  <option value="1">Bixolon SPP-R200II – Bluetooth Classic SPP / ESC/POS</option>
+                  <option value="1" id="printerTypeBixolonOption">Bixolon SPP-R200II – Bluetooth Classic SPP / ESC/POS</option>
                 </select>
-                <p class="field-hint">NimBLE (CT221B) und Bluetooth Classic (Bixolon) können auf dem ESP32 nicht gleichzeitig laufen. Nach dem Umschalten startet der Atom Lite neu und initialisiert nur den gewählten Funkstack.</p>
+                <p class="field-hint" id="targetHint">NimBLE (CT221B) und Bluetooth Classic (Bixolon) können auf dem ESP32 nicht gleichzeitig laufen. Nach dem Umschalten startet das Gerät neu und initialisiert nur den gewählten Funkstack.</p>
               </div>
             </div>
 
@@ -561,7 +561,7 @@ table.tbl tr:first-child td{border-top:0}
             <div class="card js-ct-only" id="ctBluetoothCard">
               <div class="card-head">
                 <div><div class="eyebrow">Bluetooth LE</div><div class="card-title">CT221B-Verbindung</div>
-                  <div class="card-sub">Der Atom Lite sucht nach einem Gerät, dessen Name den Filter enthält (oder das den Clabel-BLE-Service ausstrahlt).</div></div>
+                  <div class="card-sub">Der <span class="js-board-short">Atom Lite</span> sucht nach einem Gerät, dessen Name den Filter enthält (oder das den Clabel-BLE-Service ausstrahlt).</div></div>
                 <span id="bleCardBadge" class="card-action badge badge-muted"><span class="badge-dot"></span>–</span>
               </div>
               <div class="kv-table" style="margin-bottom:16px">
@@ -624,7 +624,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="page-header-copy">
                 <div class="eyebrow">Netzwerk · WLAN &amp; Hostname</div>
                 <h1 class="page-title">Verbunden. <span class="accent">Und immer erreichbar.</span></h1>
-                <p class="page-lead">Der Atom Lite verbindet sich mit deinem 2,4-GHz-WLAN und bleibt über den eigenen Hotspot
+                <p class="page-lead">Der <span class="js-board-short">Atom Lite</span> verbindet sich mit deinem 2,4-GHz-WLAN und bleibt über den eigenen Hotspot
                   erreichbar, falls kein Heimnetz konfiguriert oder erreichbar ist.</p>
               </div>
             </header>
@@ -647,7 +647,7 @@ table.tbl tr:first-child td{border-top:0}
             <div class="card">
               <div class="card-head">
                 <div><div class="eyebrow">WLAN wechseln</div><div class="card-title">Heimnetzwerk</div>
-                  <div class="card-sub">Wähle das 2,4-GHz-Netzwerk, in dem auch BambuTagger/Bambuddy und der Atom Lite erreichbar sind.</div></div>
+                  <div class="card-sub">Wähle das 2,4-GHz-Netzwerk, in dem auch BambuTagger/Bambuddy und der <span class="js-board-short">Atom Lite</span> erreichbar sind.</div></div>
                 <div class="card-action"><button type="button" id="btnScan" class="btn btn-outline btn-sm">Netzwerke scannen</button></div>
               </div>
               <div class="field">
@@ -665,7 +665,7 @@ table.tbl tr:first-child td{border-top:0}
               <label class="check"><input type="checkbox" id="openNet"><span>Offenes WLAN (kein Passwort)<small>Nur aktivieren, wenn das Netzwerk tatsächlich ohne Passwort betrieben wird.</small></span></label>
               <div class="savebar" style="margin-top:18px">
                 <button type="button" class="btn btn-primary js-save">Speichern &amp; neu starten</button>
-                <span class="msg js-save-msg">Die Änderung wird nach einem Neustart des Atom Lite aktiv.</span>
+                <span class="msg js-save-msg">Die Änderung wird nach einem Neustart des <span class="js-board-short">Atom Lite</span> aktiv.</span>
               </div>
             </div>
           </section>
@@ -677,7 +677,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="eyebrow">Firmware · GitHub-OTA &amp; Diagnose</div>
                 <h1 class="page-title">Aktuell bleiben. <span class="accent">Ohne USB-Kabel.</span></h1>
                 <p class="page-lead">Aktualisiere die Firmware direkt aus dem neuesten GitHub-Release. Prüfe Speicher und
-                  Laufzeit oder starte den Atom Lite neu.</p>
+                  Laufzeit oder starte den <span class="js-board-short">Atom Lite</span> neu.</p>
               </div>
             </header>
 
@@ -716,7 +716,7 @@ table.tbl tr:first-child td{border-top:0}
             <div class="card ota-card">
               <div class="card-head">
                 <div><div class="eyebrow">GitHub-Release</div><div class="card-title">Ein-Klick-Update</div>
-                  <div class="card-sub">Prüft das neueste Release auf GitHub und installiert die Firmware direkt auf dem Atom Lite.
+                  <div class="card-sub">Prüft das neueste Release auf GitHub und installiert die Firmware direkt auf dem <span class="js-board-short">Atom Lite</span>.
                     Nur mit verbundenem WLAN (Internetzugang) möglich.</div></div>
                 <div class="card-action"><button type="button" id="btnOtaCheck" class="btn btn-outline btn-sm">Erneut prüfen</button></div>
               </div>
@@ -732,18 +732,18 @@ table.tbl tr:first-child td{border-top:0}
               <div class="progress" id="otaProgressWrap" style="display:none"><div class="progress-fill" id="otaBar"></div></div>
               <div class="ota-actions">
                 <button type="button" id="btnOtaUpdate" class="btn btn-primary" disabled>Update installieren</button>
-                <span class="small muted">SHA-256-Prüfung gegen <code>firmware.json</code> · Neustart nach erfolgreicher Installation</span>
+                <span class="small muted">SHA-256-Prüfung gegen <code class="js-ota-manifest">firmware.json</code> · Neustart nach erfolgreicher Installation</span>
               </div>
               <div class="ota-note">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-                <span>Das Update wird von <code>github.com/VID-PRO/BambuTagger-LabelBuddy</code> geladen, gegen die Prüfsumme in <code>firmware.json</code>
+                <span>Das Update wird von <code>github.com/VID-PRO/BambuTagger-LabelBuddy</code> geladen, gegen die Prüfsumme in <code class="js-ota-manifest">firmware.json</code>
                   geprüft und in den freien OTA-Slot geschrieben. Bei einem Fehler bleibt die bisherige Firmware aktiv. Währenddessen ist der Druck pausiert.</span>
               </div>
             </div>
 
             <div class="card">
               <div class="card-head" style="margin-bottom:0;align-items:center">
-                <div><div class="eyebrow">Neustart</div><div class="card-title" style="font-size:16px">Atom Lite neu starten</div>
+                <div><div class="eyebrow">Neustart</div><div class="card-title" style="font-size:16px"><span class="js-board-short">Atom Lite</span> neu starten</div>
                   <div class="card-sub">Beendet laufende Verbindungen und startet die Firmware neu. Die gespeicherte Konfiguration bleibt erhalten.</div></div>
                 <div class="card-action"><button type="button" id="btnReboot" class="btn btn-ghost btn-sm">Jetzt neu starten</button></div>
               </div>
@@ -767,7 +767,7 @@ table.tbl tr:first-child td{border-top:0}
                 <div class="card-title">QL-600 einrichten</div>
                 <div class="guide-list">
                   <div class="guide-step"><span class="step-num">1</span><div><strong>Labelprinter öffnen</strong><span>Einstellungen → Filament → Label printer. Als Typ <b>Brother QL (Netzwerk)</b> wählen.</span></div></div>
-                  <div class="guide-step"><span class="step-num">2</span><div><strong>Adresse eintragen</strong><span><code>bambutagger-labelbuddy.local:9100</code> oder die IP-Adresse des Atom Lite mit Port <code>9100</code>.</span></div></div>
+                  <div class="guide-step"><span class="step-num">2</span><div><strong>Adresse eintragen</strong><span><code>bambutagger-labelbuddy.local:9100</code> oder die IP-Adresse des <span class="js-board-short">Atom Lite</span> mit Port <code>9100</code>.</span></div></div>
                   <div class="guide-step"><span class="step-num">3</span><div><strong>Modell &amp; Band wählen</strong><span>Modell <b>QL-600</b>. „Loaded tape“ muss exakt dem virtuellen Band auf der Seite <a href="#/ql" style="color:var(--accent)">QL-600</a> entsprechen.</span></div></div>
                   <div class="guide-step"><span class="step-num">4</span><div><strong>Testdruck</strong><span>In BambuTagger/Bambuddy „Test print“ auslösen oder auf der <a href="#/overview" style="color:var(--accent)">Übersicht</a> ein Testetikett senden.</span></div></div>
                 </div>
@@ -804,7 +804,7 @@ table.tbl tr:first-child td{border-top:0}
               </div>
               <div class="card">
                 <div class="eyebrow">Steuerung</div>
-                <div class="card-title">LED &amp; Taste am Atom Lite</div>
+                <div class="card-title">LED &amp; Taste am <span class="js-board-short">Atom Lite</span></div>
                 <div class="table-wrap">
                   <table class="tbl">
                     <thead><tr><th>LED</th><th>Bedeutung</th></tr></thead>
@@ -841,7 +841,7 @@ table.tbl tr:first-child td{border-top:0}
               <div class="gw-link-line" aria-hidden="true"><span id="railLinkDot1" class="gw-link-dot is-on"></span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span id="railLinkDot2" class="gw-link-dot is-on"></span></div>
               <div class="gw-node is-on" id="railNodeBridge">
                 <span class="gw-node-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
-                <span class="gw-node-copy"><strong>Atom Lite</strong><span id="railBridgeSub">–</span></span>
+                <span class="gw-node-copy"><strong class="js-board-short">Atom Lite</strong><span id="railBridgeSub">–</span></span>
               </div>
               <div class="gw-link-line" aria-hidden="true"><span id="railLinkDot3" class="gw-link-dot"></span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span id="railLinkDot4" class="gw-link-dot"></span></div>
               <div class="gw-node" id="railNodePrinter">
@@ -880,7 +880,7 @@ table.tbl tr:first-child td{border-top:0}
               <div><span>Virtuelles Band</span><strong id="railTape">–</strong></div>
               <div><span>Letzter Druck</span><strong id="railLast">–</strong></div>
             </div>
-            <p class="preview-note">Spiegelt den Zustand des M5Stack Atom Lite in Echtzeit. Firmware <span id="footFw">–</span>.</p>
+            <p class="preview-note">Spiegelt den Zustand des <span class="js-board">M5Stack Atom Lite</span> in Echtzeit. Firmware <span id="footFw">–</span>.</p>
           </div>
         </div>
       </aside>
@@ -899,6 +899,7 @@ table.tbl tr:first-child td{border-top:0}
 <script>
 (function(){
   var cfgLoaded=false, saving=false, rebooting=false, lastStatus=null;
+  var boardFull='M5Stack Atom Lite', boardShort='Atom Lite', classicBt=true;
   var otaWatch=false, otaSawBusy=false, otaReloading=false;
   var ROUTES=['overview','ql','printer','network','firmware','guide'];
   function $(id){ return document.getElementById(id); }
@@ -924,8 +925,23 @@ table.tbl tr:first-child td{border-top:0}
   window.addEventListener('hashchange', showRoute);
 
   // ---------- form ----------
+  function applyBoardCapabilities(){
+    all('.js-board').forEach(function(el){ el.textContent=boardFull; });
+    all('.js-board-short').forEach(function(el){ el.textContent=boardShort; });
+    var opt=$('printerTypeBixolonOption');
+    if(opt){ opt.hidden=!classicBt; opt.disabled=!classicBt; }
+    if(!classicBt && $('printerType')) $('printerType').value='0';
+    var sub=$('targetSupportSub');
+    if(sub) sub.textContent = classicBt
+      ? 'Der '+boardFull+' unterstützt entweder den Clabel CT221B (Bluetooth LE, TSPL) oder den Bixolon SPP-R200II (Bluetooth Classic, ESC/POS).'
+      : 'Der '+boardFull+' unterstützt nur den Clabel CT221B (Bluetooth LE, TSPL). Für den Bixolon SPP-R200II (Bluetooth Classic, ESC/POS) wird ein M5Stack Atom Lite benötigt.';
+    var hint=$('targetHint');
+    if(hint) hint.textContent = classicBt
+      ? 'NimBLE (CT221B) und Bluetooth Classic (Bixolon) können auf dem ESP32 nicht gleichzeitig laufen. Nach dem Umschalten startet das Gerät neu und initialisiert nur den gewählten Funkstack.'
+      : 'Der '+boardFull+' hat kein Bluetooth Classic und arbeitet daher ausschließlich mit dem Clabel CT221B per Bluetooth LE (NimBLE/TSPL).';
+  }
   function applyTargetVisibility(type){
-    var bix=Number(type)===1;
+    var bix=classicBt && Number(type)===1;
     all('.js-ct-only').forEach(function(el){ el.classList.toggle('hidden', bix); });
     all('.js-bixolon-only').forEach(function(el){ el.classList.toggle('hidden', !bix); });
   }
@@ -952,7 +968,7 @@ table.tbl tr:first-child td{border-top:0}
     $('sendMediaSetup').checked=!!c.sendMediaSetup;
     $('btName').value=c.btName||'';
     $('btAddr').value=c.btAddr||'';
-    $('printerType').value=String(c.printerType===undefined?0:c.printerType);
+    $('printerType').value=String((classicBt && c.printerType===1)?1:0);
     $('bixolonAddr').value=c.bixolonAddr||'';
     $('bixolonPin').value=c.bixolonPin||'0000';
     $('bixolonChannel').value=(c.bixolonChannel===undefined?0:c.bixolonChannel);
@@ -963,8 +979,13 @@ table.tbl tr:first-child td{border-top:0}
   // ---------- rendering ----------
   function render(st){
     lastStatus=st;
+    if(st.board) boardFull=st.board;
+    if(st.boardShort) boardShort=st.boardShort;
+    if(typeof st.classicBt==='boolean') classicBt=st.classicBt;
+    applyBoardCapabilities();
+    all('.js-ota-manifest').forEach(function(el){ el.textContent=st.otaManifest||'firmware.json'; });
     var w=st.wifi||{}, b=st.ble||{}, q=st.ql||{}, t=st.test||{}, o=st.ota||{}, c=st.config||{};
-    var pt=Number(c.printerType)===1?1:0, isBix=pt===1, tname=isBix?'Bixolon SPP-R200II':'CT221B', tshort=isBix?'Bixolon':'CT221B';
+    var pt=(classicBt && Number(c.printerType)===1)?1:0, isBix=pt===1, tname=isBix?'Bixolon SPP-R200II':'CT221B', tshort=isBix?'Bixolon':'CT221B';
     var ip=w.sta ? w.ip : (w.ap ? w.apIp : location.hostname);
     var obusy=!!(o.busy||otaReloading);
     var ready=b.connected && b.errorText==='Bereit' && !q.client;
@@ -995,10 +1016,10 @@ table.tbl tr:first-child td{border-top:0}
     var nb=$('heroNotice'), nt=$('heroNoticeTitle'), nx=$('heroNoticeText');
     if(nb){
       if(obusy){ nt.textContent=otaReloading?'Neustart läuft':'Firmware-Update läuft'; nx.textContent='Der Druck ist pausiert, bis das Update abgeschlossen ist.'; nb.className='notice is-warn'; }
-      else if(!b.connected){ nt.textContent='Warte auf den '+tname; nx.textContent=b.lastError||('Der Atom Lite sucht per Bluetooth nach dem Drucker ('+tname+'). Sobald er verbunden ist, werden QL-600-Aufträge automatisch umgewandelt.'); nb.className='notice is-warn'; }
+      else if(!b.connected){ nt.textContent='Warte auf den '+tname; nx.textContent=b.lastError||('Der '+boardShort+' sucht per Bluetooth nach dem Drucker ('+tname+'). Sobald er verbunden ist, werden QL-600-Aufträge automatisch umgewandelt.'); nb.className='notice is-warn'; }
       else if(q.client){ nt.textContent='Druckauftrag wird verarbeitet'; nx.textContent='Die QL-600-Daten von '+(q.clientIp||'Client')+' werden umgewandelt und an den '+tname+' übertragen.'; nb.className='notice'; }
       else if(!ready){ nt.textContent=tname+' meldet: '+(b.errorText||'Fehler'); nx.textContent='Bitte Papier, Deckel und Druckerstatus prüfen.'; nb.className='notice is-warn'; }
-      else { nt.textContent='Bridge ist verbunden'; nx.textContent='Der Atom Lite nimmt Brother-QL-600-Daten auf Port '+q.port+' entgegen und sendet sie als '+(isBix?'ESC/POS-Rasterbild':'TSPL-Bitmap')+' an den '+tname+'.'; nb.className='notice'; }
+      else { nt.textContent='Bridge ist verbunden'; nx.textContent='Der '+boardShort+' nimmt Brother-QL-600-Daten auf Port '+q.port+' entgegen und sendet sie als '+(isBix?'ESC/POS-Rasterbild':'TSPL-Bitmap')+' an den '+tname+'.'; nb.className='notice'; }
     }
 
     // overview stats + QL card
@@ -1137,7 +1158,7 @@ table.tbl tr:first-child td{border-top:0}
       density:Number($('density').value), speed:Number($('speed').value), orientation:Number($('orientation').value),
       fitMode:Number($('fitMode').value), marginMm:Number($('marginMm').value), sendMediaSetup:$('sendMediaSetup').checked,
       btName:$('btName').value.trim(), btAddr:$('btAddr').value.trim(),
-      printerType:Number($('printerType').value), bixolonAddr:$('bixolonAddr').value.trim(),
+      printerType:classicBt?Number($('printerType').value):0, bixolonAddr:$('bixolonAddr').value.trim(),
       bixolonPin:$('bixolonPin').value.trim(), bixolonChannel:Number($('bixolonChannel').value),
       bixolonFeedMm:Number($('bixolonFeedMm').value)
     };
@@ -1146,7 +1167,7 @@ table.tbl tr:first-child td{border-top:0}
     all('.js-save').forEach(function(b){ b.disabled=true; });
     post('/api/config',payload).then(function(){
       saving=true; rebooting=true;
-      all('.js-save-msg').forEach(function(m){ m.className='msg ok'; m.textContent='Gespeichert. Der Atom Lite startet neu …'; });
+      all('.js-save-msg').forEach(function(m){ m.className='msg ok'; m.textContent='Gespeichert. Der '+boardShort+' startet neu …'; });
       setTimeout(function(){ location.reload(); }, 8000);
     }).catch(function(e){
       saving=false;
@@ -1157,7 +1178,7 @@ table.tbl tr:first-child td{border-top:0}
   all('.js-save').forEach(function(b){ b.addEventListener('click', saveConfig); });
 
   if($('btnReboot')) $('btnReboot').addEventListener('click', function(){
-    if(!confirm('M5Stack Atom Lite wirklich neu starten?')) return;
+    if(!confirm(boardFull+' wirklich neu starten?')) return;
     var btn=this; btn.disabled=true;
     post('/api/reboot').then(function(){
       rebooting=true; saving=true;
@@ -1250,7 +1271,7 @@ table.tbl tr:first-child td{border-top:0}
   });
 
   if($('btnOtaUpdate')) $('btnOtaUpdate').addEventListener('click', function(){
-    if(!confirm('Firmware-Update von GitHub installieren? Der Druck pausiert und der Atom Lite startet danach neu.')) return;
+    if(!confirm('Firmware-Update von GitHub installieren? Der Druck pausiert und der '+boardShort+' startet danach neu.')) return;
     var bu=this, ost=$('otaStatus');
     bu.disabled=true; otaWatch=true; otaSawBusy=false; otaReloading=false;
     if(ost){ ost.className='state busy'; ost.textContent='Update wird angefordert …'; }

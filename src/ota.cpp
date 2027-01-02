@@ -14,6 +14,7 @@
 #include "app_state.h"
 #include "bixolon_printer.h"
 #include "ble_printer.h"
+#include "board.h"
 #include "config.h"
 #include "network.h"
 #include "print_server.h"
@@ -22,11 +23,13 @@ namespace {
 
 // GitHub serves the assets of the latest published release under these stable
 // redirect URLs. This avoids the GitHub API JSON (8+ kB, low heap headroom on
-// the Atom Lite) and its unauthenticated rate limit.
+// the Atom Lite) and its unauthenticated rate limit. Each hardware build uses
+// its own manifest/app pair so Atom Lite and ESP32-S3 SuperMini never install
+// each other's firmware.
 constexpr const char* kManifestUrl =
-    "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.json";
+    "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/" LABELBUDDY_OTA_MANIFEST;
 constexpr const char* kFirmwareUrl =
-    "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.bin";
+    "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/" LABELBUDDY_OTA_FIRMWARE;
 constexpr const char* kReleaseUrl = "https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest";
 constexpr const char* kUserAgent = "BambuTagger-LabelBuddy/" LABELBUDDY_VERSION;
 // partitions_labelbuddy.csv provides 0x1F0000 byte OTA app slots.
@@ -137,7 +140,10 @@ bool fetchText(const char* url, String& out, char* err, size_t errLen) {
       } else {
         const int code = http.GET();
         if (code == HTTP_CODE_NOT_FOUND) {
-          setError(err, errLen, "Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)");
+          char msg[128];
+          snprintf(msg, sizeof(msg), "Kein GitHub-Release oder keine %s gefunden (HTTP 404)",
+                   LABELBUDDY_OTA_MANIFEST);
+          setError(err, errLen, msg);
         } else if (code != HTTP_CODE_OK) {
           char msg[96];
           snprintf(msg, sizeof(msg), "Download fehlgeschlagen (HTTP %d)", code);
@@ -170,8 +176,8 @@ bool fetchText(const char* url, String& out, char* err, size_t errLen) {
   return false;
 }
 
-// Reads firmware.json from the latest GitHub release via the stable
-// /releases/latest/download/ redirect and fills the s_* globals.
+// Reads the variant's OTA manifest from the latest GitHub release via the
+// stable /releases/latest/download/ redirect and fills the s_* globals.
 bool fetchLatest(char* err, size_t errLen) {
   setProgress(-1, "Frage GitHub nach dem neuesten Release ab...");
   String manifestText;
@@ -180,29 +186,37 @@ bool fetchLatest(char* err, size_t errLen) {
   DynamicJsonDocument m(768);
   const DeserializationError je = deserializeJson(m, manifestText);
   if (je) {
-    char msg[96];
-    snprintf(msg, sizeof(msg), "firmware.json nicht lesbar (%s)", je.c_str());
+    char msg[128];
+    snprintf(msg, sizeof(msg), "%s nicht lesbar (%s)", LABELBUDDY_OTA_MANIFEST, je.c_str());
     setError(err, errLen, msg);
     return false;
   }
   const char* ver = m["version"] | "";
   const char* sha = m["sha256"] | "";
   const size_t size = m["size"] | 0;
-  const char* file = m["file"] | "firmware.bin";
+  const char* file = m["file"] | LABELBUDDY_OTA_FIRMWARE;
   if (!validVersion(ver)) {
-    setError(err, errLen, "firmware.json enthaelt keine gueltige Version");
+    char msg[128];
+    snprintf(msg, sizeof(msg), "%s enthaelt keine gueltige Version", LABELBUDDY_OTA_MANIFEST);
+    setError(err, errLen, msg);
     return false;
   }
   if (!validSha256(sha)) {
-    setError(err, errLen, "firmware.json enthaelt keine gueltige SHA-256-Pruefsumme");
+    char msg[128];
+    snprintf(msg, sizeof(msg), "%s enthaelt keine gueltige SHA-256-Pruefsumme", LABELBUDDY_OTA_MANIFEST);
+    setError(err, errLen, msg);
     return false;
   }
   if (size < 65536 || size > kMaxFirmwareSize) {
-    setError(err, errLen, "Firmwaregroesse in firmware.json ist unplausibel");
+    char msg[128];
+    snprintf(msg, sizeof(msg), "Firmwaregroesse in %s ist unplausibel", LABELBUDDY_OTA_MANIFEST);
+    setError(err, errLen, msg);
     return false;
   }
-  if (strcmp(file, "firmware.bin") != 0) {
-    setError(err, errLen, "firmware.json verweist auf eine unbekannte Datei");
+  if (strcmp(file, LABELBUDDY_OTA_FIRMWARE) != 0) {
+    char msg[128];
+    snprintf(msg, sizeof(msg), "%s verweist auf eine unbekannte Datei", LABELBUDDY_OTA_MANIFEST);
+    setError(err, errLen, msg);
     return false;
   }
   copyText(s_latestVersion, sizeof(s_latestVersion), ver);
@@ -261,7 +275,7 @@ bool downloadOnce(const char* status, char* err, size_t errLen) {
       } else {
         const int contentLength = http.getSize();
         if (contentLength > 0 && static_cast<size_t>(contentLength) != s_firmwareSize) {
-          snprintf(detail, sizeof(detail), "Dateigroesse weicht von firmware.json ab");
+          snprintf(detail, sizeof(detail), "Dateigroesse weicht von %s ab", LABELBUDDY_OTA_MANIFEST);
         } else if (!Update.begin(s_firmwareSize)) {
           snprintf(detail, sizeof(detail), "Flash vorbereiten fehlgeschlagen: %s", Update.errorString());
         } else {
@@ -343,7 +357,8 @@ bool downloadOnce(const char* status, char* err, size_t errLen) {
               for (int i = 0; i < 32; ++i) snprintf(hex + i * 2, 3, "%02x", digest[i]);
               hex[64] = '\0';
               if (strcmp(hex, s_sha256) != 0) {
-                snprintf(detail, sizeof(detail), "SHA-256-Pruefsumme stimmt nicht mit firmware.json ueberein");
+                snprintf(detail, sizeof(detail), "SHA-256-Pruefsumme stimmt nicht mit %s ueberein",
+                         LABELBUDDY_OTA_MANIFEST);
                 ok = false;
               }
             }
@@ -400,7 +415,7 @@ bool runUpdate(char* err, size_t errLen) {
   }
 
   char status[160];
-  snprintf(status, sizeof(status), "Lade firmware.bin v%s (%u kB)...", s_latestVersion,
+  snprintf(status, sizeof(status), "Lade " LABELBUDDY_OTA_FIRMWARE " v%s (%u kB)...", s_latestVersion,
            static_cast<unsigned>((s_firmwareSize + 1023) / 1024));
   setProgress(1, status);
   logPrintf("OTA: %s (Heap %u Byte)", status, static_cast<unsigned>(ESP.getFreeHeap()));
@@ -542,7 +557,8 @@ bool startJob(OtaJob job) {
   }
   stateUnlock();
 
-  // In Bixolon mode the Bluedroid Classic stack leaves only ~20 KB free heap.
+  // In Bixolon mode the Bluedroid Classic stack leaves only ~20 KB free heap
+  // (Atom Lite only; the ESP32-S3 SuperMini has no Bluetooth Classic).
   // The OTA task stack alone needs 14 KB, so park the print task, shut down
   // Bluetooth and release its memory BEFORE creating the OTA task. This also
   // gives the manifest TLS handshake plenty of headroom.

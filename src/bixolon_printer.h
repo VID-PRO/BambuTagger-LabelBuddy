@@ -15,7 +15,8 @@ struct BixolonScanDevice {
 
 // Bixolon SPP-R200II backend: Bluetooth Classic SPP (ESP32 Bluedroid master)
 // and ESC/POS raster printing (GS v 0). Only one of BlePrinter (NimBLE) and
-// BixolonPrinter (Bluedroid Classic) is initialized per boot.
+// BixolonPrinter (Bluedroid Classic) is initialized per boot. On ESP32-S3
+// boards (no Bluetooth Classic) the backend is compiled to safe no-op stubs.
 class BixolonPrinter {
  public:
   bool begin();

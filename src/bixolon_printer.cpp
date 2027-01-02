@@ -1,5 +1,9 @@
 #include "bixolon_printer.h"
 
+#include "board.h"
+
+#if LABELBUDDY_HAS_CLASSIC_BT
+
 #include <BluetoothSerial.h>
 #include <esp_bt.h>
 
@@ -381,3 +385,80 @@ void BixolonPrinter::shutdownForOta() {
   esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
   logPrintf("Bluetooth Classic fuer OTA freigegeben, Heap %u Byte", static_cast<unsigned>(ESP.getFreeHeap()));
 }
+
+#else  // !LABELBUDDY_HAS_CLASSIC_BT
+
+#include <string.h>
+
+namespace {
+
+void copyText(char* dst, size_t dstSize, const char* src) {
+  if (!dst || dstSize == 0) return;
+  if (!src) src = "";
+  strncpy(dst, src, dstSize - 1);
+  dst[dstSize - 1] = '\0';
+}
+
+}  // namespace
+
+BixolonPrinter g_bixolon;
+
+bool BixolonPrinter::begin() {
+  setFailure("Bixolon SPP-R200II (Bluetooth Classic) wird auf dieser Hardware nicht unterstuetzt");
+  logPrintf("Bixolon SPP-R200II nicht verfuegbar: ESP32-S3 hat kein Bluetooth Classic");
+  return false;
+}
+
+void BixolonPrinter::setFailure(const char* msg) {
+  stateLock();
+  RuntimeState& st = stateData();
+  st.blePhase = BLE_PHASE_ERROR;
+  st.bleConnected = false;
+  copyText(st.lastError, sizeof(st.lastError), msg ? msg : "");
+  stateUnlock();
+}
+
+bool BixolonPrinter::ensureConnected() { return false; }
+void BixolonPrinter::disconnect() {
+  connected_ = false;
+  stateSetBleConnected(false);
+  stateSetBlePhase(BLE_PHASE_IDLE);
+}
+bool BixolonPrinter::isConnected() { return false; }
+
+bool BixolonPrinter::printBitmap(const labelbuddy::TargetConfig& cfg, uint16_t widthBytes, uint16_t rows,
+                                 const uint8_t* bitmap, size_t bitmapLen) {
+  (void)cfg;
+  (void)widthBytes;
+  (void)rows;
+  (void)bitmap;
+  (void)bitmapLen;
+  return false;
+}
+
+bool BixolonPrinter::beginRaster(uint16_t totalRows, uint8_t mediaMode) {
+  (void)totalRows;
+  (void)mediaMode;
+  return false;
+}
+bool BixolonPrinter::writeRasterRow(const uint8_t* srcRow, uint16_t srcWidthBytes) {
+  (void)srcRow;
+  (void)srcWidthBytes;
+  return false;
+}
+bool BixolonPrinter::endRaster(uint8_t mediaMode) {
+  (void)mediaMode;
+  return false;
+}
+void BixolonPrinter::abortRaster() {}
+
+bool BixolonPrinter::calibrateLabel() { return false; }
+
+std::vector<BixolonScanDevice> BixolonPrinter::scanDevices(int seconds) {
+  (void)seconds;
+  return {};
+}
+
+void BixolonPrinter::shutdownForOta() { released_ = true; }
+
+#endif  // LABELBUDDY_HAS_CLASSIC_BT

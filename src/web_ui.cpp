@@ -11,6 +11,7 @@
 
 #include "app_state.h"
 #include "bixolon_printer.h"
+#include "board.h"
 #include "config.h"
 #include "network.h"
 #include "print_server.h"
@@ -140,6 +141,10 @@ void handleStatus() {
   doc["sketch"] = s_sketchSize;
   doc["freeSketch"] = ESP.getFreeSketchSpace();
   doc["chip"] = ESP.getChipModel();
+  doc["board"] = LABELBUDDY_BOARD_NAME;
+  doc["boardShort"] = LABELBUDDY_BOARD_SHORT;
+  doc["classicBt"] = LABELBUDDY_HAS_CLASSIC_BT != 0;
+  doc["otaManifest"] = LABELBUDDY_OTA_MANIFEST;
   doc["cpuMhz"] = ESP.getCpuFreqMHz();
   doc["mac"] = WiFi.macAddress();
   doc["host"] = cfg.hostname;
@@ -252,6 +257,11 @@ void handleConfigPost() {
   }
   if (!doc.is<JsonObject>()) {
     sendJsonError(400, "JSON-Objekt erwartet");
+    return;
+  }
+
+  if (!LABELBUDDY_HAS_CLASSIC_BT && doc["printerType"].is<int>() && doc["printerType"].as<int>() == PRINTER_BIXOLON_SPP_R200II) {
+    sendJsonError(400, "Bixolon SPP-R200II (Bluetooth Classic) wird auf dieser Hardware nicht unterstuetzt.");
     return;
   }
 
@@ -473,6 +483,10 @@ void handleOtaUpdate() {
 
 void handleBixolonCalibrate() {
   const RuntimeState st = stateSnapshot();
+  if (!LABELBUDDY_HAS_CLASSIC_BT) {
+    sendJsonError(409, "Bixolon SPP-R200II (Bluetooth Classic) wird auf dieser Hardware nicht unterstuetzt.");
+    return;
+  }
   if (g_config.printerType != PRINTER_BIXOLON_SPP_R200II) {
     sendJsonError(409, "Label-Kalibrierung ist nur im Bixolon-Modus verfuegbar.");
     return;
@@ -498,6 +512,10 @@ void handleBixolonCalibrate() {
 
 void handleBtScan() {
   const RuntimeState st = stateSnapshot();
+  if (!LABELBUDDY_HAS_CLASSIC_BT) {
+    sendJsonError(409, "Bluetooth Classic wird auf dieser Hardware nicht unterstuetzt.");
+    return;
+  }
   if (g_config.printerType != PRINTER_BIXOLON_SPP_R200II) {
     sendJsonError(409, "Bluetooth-Classic-Suche ist nur im Bixolon-Modus verfuegbar.");
     return;

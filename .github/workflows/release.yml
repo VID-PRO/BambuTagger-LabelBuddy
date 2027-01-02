@@ -1,17 +1,22 @@
 name: Release Firmware
 
-# Builds the firmware as a single factory image (BambuTagger-LabelBuddy.bin, flash at 0x0)
-# and attaches it to every newly published GitHub release.
+# Builds the firmware for both supported boards as factory images
+# (BambuTagger-LabelBuddy.bin for the Atom Lite, BambuTagger-LabelBuddy-S3.bin
+# for the ESP32-S3 SuperMini, both flash at 0x0) and attaches them to every
+# newly published GitHub release.
 # Can also be started manually (Actions -> Release Firmware -> Run workflow); the
-# factory image is then available as a workflow artifact.
+# factory images are then available as a workflow artifact.
 #
 # Release workflow:
-#   1. Create/publish a GitHub Release with a semantic tag, e.g. v1.0.0.
-#   2. This workflow runs host unit tests, builds the Atom Lite firmware, stamps
-#      the version from the tag and uploads:
-#        - BambuTagger-LabelBuddy.bin  (factory image: bootloader + partitions + boot_app0 + app, flash at 0x0)
-#        - firmware.bin         (app-only image for updates, flash at 0x10000, used by GitHub OTA)
-#        - firmware.json        (OTA manifest: version, size, SHA-256 of firmware.bin)
+#   1. Create/publish a GitHub Release with a semantic tag, e.g. v1.5.0.
+#   2. This workflow runs host unit tests, builds the Atom Lite and ESP32-S3
+#      SuperMini firmware, stamps the version from the tag and uploads:
+#        - BambuTagger-LabelBuddy.bin     (Atom Lite factory image, flash at 0x0)
+#        - firmware.bin                   (Atom Lite app image, flash at 0x10000)
+#        - firmware.json                  (Atom Lite OTA manifest)
+#        - BambuTagger-LabelBuddy-S3.bin  (ESP32-S3 SuperMini factory image, flash at 0x0)
+#        - firmware-s3.bin                (ESP32-S3 SuperMini app image, flash at 0x10000)
+#        - firmware-s3.json               (ESP32-S3 SuperMini OTA manifest)
 #        - SHA256SUMS.txt
 
 on:
@@ -28,11 +33,11 @@ concurrency:
 
 jobs:
   factory-image:
-    name: Build BambuTagger-LabelBuddy.bin (factory image)
+    name: Build LabelBuddy firmware (Atom Lite + ESP32-S3 SuperMini)
     runs-on: ubuntu-latest
     env:
       # Injected by scripts/version.py into the firmware build (release tag
-      # e.g. v1.0.3 -> firmware version 1.0.3).
+      # e.g. v1.5.0 -> firmware version 1.5.0).
       LABELBUDDY_VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
     steps:
       - name: Checkout
@@ -66,19 +71,23 @@ jobs:
           python tools/embed_assets.py
           git diff --exit-code -- src/web_assets.cpp src/web_assets.h
 
-      - name: Build firmware
+      - name: Build Atom Lite firmware
         run: pio run -e atom
 
-      - name: Create factory image (flash at 0x0) and app image
+      - name: Build ESP32-S3 SuperMini firmware
+        run: pio run -e supermini
+
+      - name: Create factory images, app images and OTA manifests
         run: |
           mkdir -p dist
-          BUILD=.pio/build/atom
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32* \
             -path '*/tools/partitions/boot_app0.bin' 2>/dev/null | head -1)
           echo "boot_app0: $BOOT_APP0"
           test -n "$BOOT_APP0"
-          ls -l "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin"
 
+          # M5Stack Atom Lite (ESP32): bootloader at 0x1000, app at 0x10000.
+          BUILD=.pio/build/atom
+          ls -l "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin"
           python -m esptool --chip esp32 merge-bin \
             -o dist/BambuTagger-LabelBuddy.bin \
             --flash-mode dio --flash-freq 40m --flash-size 4MB \
@@ -86,12 +95,39 @@ jobs:
             0x8000  "$BUILD/partitions.bin" \
             0xe000  "$BOOT_APP0" \
             0x10000 "$BUILD/firmware.bin"
-
           cp "$BUILD/firmware.bin" dist/firmware.bin
-          python scripts/make_manifest.py
-          (cd dist && sha256sum BambuTagger-LabelBuddy.bin firmware.bin firmware.json > SHA256SUMS.txt)
+
+          # ESP32-S3 SuperMini (ESP32-S3): bootloader at 0x0, app at 0x10000.
+          BUILD=.pio/build/supermini
+          if [ ! -f "$BUILD/bootloader.bin" ]; then
+            FW_PKG=""
+            for d in ~/.platformio/packages/framework-arduinoespressif32*; do
+              if [ -f "$d/tools/sdk/esp32s3/bin/bootloader_dio_80m.elf" ]; then FW_PKG="$d"; break; fi
+            done
+            test -n "$FW_PKG"
+            echo "Generating missing S3 bootloader from $FW_PKG"
+            python -m esptool --chip esp32s3 elf2image \
+              --flash-mode dio --flash-freq 80m --flash-size 4MB \
+              -o "$BUILD/bootloader.bin" \
+              "$FW_PKG/tools/sdk/esp32s3/bin/bootloader_dio_80m.elf"
+          fi
+          ls -l "$BUILD/bootloader.bin" "$BUILD/partitions.bin" "$BUILD/firmware.bin"
+          python -m esptool --chip esp32s3 merge-bin \
+            -o dist/BambuTagger-LabelBuddy-S3.bin \
+            --flash-mode dio --flash-freq 80m --flash-size 4MB \
+            0x0     "$BUILD/bootloader.bin" \
+            0x8000  "$BUILD/partitions.bin" \
+            0xe000  "$BOOT_APP0" \
+            0x10000 "$BUILD/firmware.bin"
+          cp "$BUILD/firmware.bin" dist/firmware-s3.bin
+
+          python scripts/make_manifest.py --variant atom
+          python scripts/make_manifest.py --variant s3
+          (cd dist && sha256sum BambuTagger-LabelBuddy.bin firmware.bin firmware.json \
+            BambuTagger-LabelBuddy-S3.bin firmware-s3.bin firmware-s3.json > SHA256SUMS.txt)
           ls -lh dist
           cat dist/firmware.json
+          cat dist/firmware-s3.json
           cat dist/SHA256SUMS.txt
 
       - name: Upload workflow artifact
@@ -102,6 +138,9 @@ jobs:
             dist/BambuTagger-LabelBuddy.bin
             dist/firmware.bin
             dist/firmware.json
+            dist/BambuTagger-LabelBuddy-S3.bin
+            dist/firmware-s3.bin
+            dist/firmware-s3.json
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -115,6 +154,9 @@ jobs:
             dist/BambuTagger-LabelBuddy.bin \
             dist/firmware.bin \
             dist/firmware.json \
+            dist/BambuTagger-LabelBuddy-S3.bin \
+            dist/firmware-s3.bin \
+            dist/firmware-s3.json \
             dist/SHA256SUMS.txt --clobber
 
       - name: Set release title to version

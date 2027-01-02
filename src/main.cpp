@@ -1,5 +1,6 @@
 // BambuTagger-LabelBuddy
-// M5Stack Atom Lite: Brother QL-600 network printer (TCP 9100) -> Clabel CT221B (BLE)
+// Bridge: Brother QL-600 network printer (TCP 9100) -> Clabel CT221B (BLE)
+// and, on ESP32 boards with Classic Bluetooth, Bixolon SPP-R200II (SPP).
 
 #include <Arduino.h>
 #include <driver/rmt.h>
@@ -9,6 +10,7 @@
 #include "app_state.h"
 #include "bixolon_printer.h"
 #include "ble_printer.h"
+#include "board.h"
 #include "config.h"
 #include "network.h"
 #include "print_server.h"
@@ -16,8 +18,8 @@
 
 namespace {
 
-constexpr uint8_t kLedPin = 27;     // M5Stack Atom Lite SK6812
-constexpr uint8_t kButtonPin = 39;  // M5Stack Atom Lite button (active low)
+constexpr uint8_t kLedPin = LABELBUDDY_LED_PIN;        // Atom Lite: 27, S3 SuperMini: 48
+constexpr uint8_t kButtonPin = LABELBUDDY_BUTTON_PIN;  // Atom Lite: 39, S3 SuperMini: 0 (BOOT)
 constexpr uint32_t kLongPressMs = 5000;
 
 bool s_ledReady = false;
@@ -180,7 +182,12 @@ void setup() {
   Serial.println();
   Serial.println("==============================================");
   Serial.println(" BambuTagger-LabelBuddy " LABELBUDDY_VERSION);
+  Serial.println(" Board: " LABELBUDDY_BOARD_NAME);
+#if LABELBUDDY_HAS_CLASSIC_BT
+  Serial.println(" Brother QL-600 (TCP 9100) -> CT221B (BLE) / Bixolon (SPP)");
+#else
   Serial.println(" Brother QL-600 (TCP 9100) -> CT221B (BLE)");
+#endif
   Serial.println("==============================================");
 
   stateInit();
@@ -195,7 +202,7 @@ void setup() {
   ledBegin();
   pinMode(kButtonPin, INPUT_PULLUP);
 
-  if (g_config.printerType == PRINTER_BIXOLON_SPP_R200II) {
+  if (LABELBUDDY_HAS_CLASSIC_BT && g_config.printerType == PRINTER_BIXOLON_SPP_R200II) {
     g_bixolon.begin();
   } else {
     g_ble.begin();

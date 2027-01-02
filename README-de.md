@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Brother QL-600 (network / TCP 9100) → Bluetooth label printer bridge</strong><br>
-  One M5Stack Atom Lite · WLAN + Bluetooth · QL-600 emulation · CT221B (BLE/TSPL) · Bixolon SPP-R200II (SPP/ESC-POS) · GitHub OTA · web UI
+  M5Stack Atom Lite (ESP32-PICO-D4) oder ESP32-S3 SuperMini · WLAN + Bluetooth · QL-600-Emulation · CT221B (BLE/TSPL) · Bixolon SPP-R200II (SPP/ESC-POS, nur Atom Lite) · GitHub-OTA · Web-UI
 </p>
 
 <p align="center">
   <a href="https://www.bambutagger.de"><img alt="BambuTagger" src="https://img.shields.io/badge/BambuTagger-Project-00C64D?style=flat-square"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/Platform-ESP32--PICO--D4%20%28Atom%20Lite%29-2D2D2D?style=flat-square">
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-ESP32--PICO--D4%20%2F%20ESP32--S3-2D2D2D?style=flat-square">
   <img alt="Framework" src="https://img.shields.io/badge/Framework-Arduino-00979D?style=flat-square">
   <img alt="Web UI" src="https://img.shields.io/badge/Web_UI-Embedded%20HTML%2FCSS%2FJS-61DAFB?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square"></a>
@@ -72,36 +72,39 @@ Die Screenshots stammen aus der echten Weboberfläche auf einem M5Stack Atom Lit
 
 ```bash
 pip install platformio
+# M5Stack Atom Lite (BLE + Bluetooth Classic)
 pio run -e atom -t upload --upload-port COM5
+# ESP32-S3 SuperMini (nur BLE, nur CT221B)
+pio run -e supermini -t upload --upload-port COM5
 ```
 
-Oder das Factory-Image `BambuTagger-LabelBuddy.bin` aus einem GitHub-Release ab Adresse `0x0` flashen (siehe [Flashen](#flashen)).
+Oder ein Factory-Image aus einem GitHub-Release ab Adresse `0x0` flashen: `BambuTagger-LabelBuddy.bin` für den Atom Lite (Chip `esp32`) oder `BambuTagger-LabelBuddy-S3.bin` für den ESP32-S3 SuperMini (Chip `esp32s3`) (siehe [Flashen](#flashen)).
 
-### 2. Mit dem Atom Lite verbinden
+### 2. Mit dem Gerät verbinden
 
-Nach dem ersten Start erzeugt der Atom Lite das WLAN **`BambuTagger-LabelBuddy`** (Passwort **`987654321`**). Verbinde dich damit und öffne **http://192.168.4.1/** im Browser. Unter **Netzwerk** das eigene 2,4-GHz-WLAN auswählen, speichern und neu starten.
+Nach dem ersten Start erzeugt das Gerät das WLAN **`BambuTagger-LabelBuddy`** (Passwort **`987654321`**). Verbinde dich damit und öffne **http://192.168.4.1/** im Browser. Unter **Netzwerk** das eigene 2,4-GHz-WLAN auswählen, speichern und neu starten.
 
 ### 3. Drucker einrichten
 
 Auf der Seite **QL-600** das virtuelle QL-Band wählen (Standard: **50 mm Endlosband**). Auf der Seite **Bluetooth-Drucker** dann das **Zielgerät** wählen:
 
-* **Clabel CT221B** (Bluetooth LE / TSPL): Etikett (z. B. 50 × 30 mm, Druckbreite 48 mm) einstellen. Der Atom Lite sucht automatisch per Bluetooth LE nach dem CT221B (`CT221B` im Namen).
-* **Bixolon SPP-R200II** (Bluetooth Classic SPP / ESC/POS): Bluetooth-Adresse eintragen (Selbsttest des Druckers oder Gerätesuche in der Weboberfläche), PIN (Standard `0000`) und Papierart wählen (Label-Modus mit Gap/Schwarzmarken oder Receipt-Modus für 58-mm-Endlospapier). Nach dem ersten Label-Verbinden einmal **Label kalibrieren** drücken (der Drucker zieht dabei 3 Etiketten ein).
+* **Clabel CT221B** (Bluetooth LE / TSPL): Etikett (z. B. 50 × 30 mm, Druckbreite 48 mm) einstellen. Das Gerät sucht automatisch per Bluetooth LE nach dem CT221B (`CT221B` im Namen).
+* **Bixolon SPP-R200II** (Bluetooth Classic SPP / ESC/POS, **nur M5Stack Atom Lite** – der ESP32-S3 hat kein Bluetooth Classic): Bluetooth-Adresse eintragen (Selbsttest des Druckers oder Gerätesuche in der Weboberfläche), PIN (Standard `0000`) und Papierart wählen (Label-Modus mit Gap/Schwarzmarken oder Receipt-Modus für 58-mm-Endlospapier). Nach dem ersten Label-Verbinden einmal **Label kalibrieren** drücken (der Drucker zieht dabei 3 Etiketten ein).
 
-Nach dem Speichern startet der Atom Lite neu und initialisiert nur den Funkstack des gewählten Zielgeräts (NimBLE **oder** Bluetooth Classic). Der Status erscheint in der Live-Status-Leiste.
+Nach dem Speichern startet das Gerät neu und initialisiert nur den Funkstack des gewählten Zielgeräts (NimBLE **oder** Bluetooth Classic). Auf dem ESP32-S3 SuperMini ist nur das Zielgerät CT221B (NimBLE/BLE) verfügbar; die Weboberfläche blendet die Bixolon-Option aus. Der Status erscheint in der Live-Status-Leiste.
 
 ### 4. BambuTagger / Bambuddy einrichten
 
 **Einstellungen → Filament → Label printer:**
 
 - **Printer type:** Brother QL (network)
-- **Address:** `bambutagger-labelbuddy.local:9100` oder `<IP-des-Atom-Lite>:9100`
+- **Address:** `bambutagger-labelbuddy.local:9100` oder `<IP-des-Geräts>:9100`
 - **Model:** QL-600
 - **Loaded tape:** muss exakt dem virtuellen Band auf der Seite **QL-600** entsprechen
 
 Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der Weboberfläche auslösen. Details und die Bandtabelle stehen unter [BambuTagger / Bambuddy einrichten](#bambutagger--bambuddy-einrichten).
 
-**Projektstatus:** Auf einem M5Stack Atom Lite verifiziert mit **CT221B-R2RF** (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium) und **Bixolon SPP-R200II** (Bluetooth-Classic-SPP-Verbindung, ESC/POS-Testetikett, QL-600-Rasteraufträge im Label- und Receipt-Modus mit 57-mm-Bonrolle). Host-Unit-Tests: **455 Prüfungen, 0 Fehler**.
+**Projektstatus:** Auf einem M5Stack Atom Lite verifiziert mit **CT221B-R2RF** (BLE-Verbindung mit MTU 240 / 237 Byte Nutzlast, Testetikett, QL-600-Rasteraufträge mit 50-mm- und 38-mm-Band sowie 40 × 30 mm Zielmedium) und **Bixolon SPP-R200II** (Bluetooth-Classic-SPP-Verbindung, ESC/POS-Testetikett, QL-600-Rasteraufträge im Label- und Receipt-Modus mit 57-mm-Bonrolle). Das **ESP32-S3-SuperMini**-Build (`env:supermini`, nur BLE/CT221B) ist mit PlatformIO kompiliert und geprüft; eine Hardware-Verifikation steht noch aus. Host-Unit-Tests: **455 Prüfungen, 0 Fehler**.
 
 ---
 
@@ -115,7 +118,7 @@ Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der
 | **Medien** | 12, 29, 38, 50, 54, 62 mm Endlosband sowie 29 × 90 mm (DK-11201) und 62 × 29 mm (DK-11209) |
 | **Umwandlung** | 300 dpi → 203 dpi (8 Punkte/mm), Flächenfilter, seitenverhältnistreu, zentriert, **kein Hochskalieren**, max. 48 mm Druckbreite |
 | **Streaming** | Nur das Ziel-Bitmap liegt im RAM (Standard 48 × 240 Byte = 11,5 kB), keine QL-Seitenpuffer – funktioniert ohne PSRAM auf dem Atom Lite |
-| **Zielgeräte** | Im WebUI umschaltbar: **Clabel CT221B** (Bluetooth LE / TSPL) oder **Bixolon SPP-R200II** (Bluetooth Classic SPP / ESC/POS). Umschalten erfordert einen Neustart, da NimBLE und Bluedroid Classic auf dem ESP32 nicht gleichzeitig laufen |
+| **Zielgeräte** | Im WebUI umschaltbar: **Clabel CT221B** (Bluetooth LE / TSPL) oder **Bixolon SPP-R200II** (Bluetooth Classic SPP / ESC/POS; **nur M5Stack Atom Lite**, der ESP32-S3 hat kein Bluetooth Classic). Umschalten erfordert einen Neustart, da NimBLE und Bluedroid Classic auf dem ESP32 nicht gleichzeitig laufen |
 | **Bluetooth** | CT221B: BLE-Central (NimBLE), Microchip-Transparent-UART-Service, MTU-Verhandlung, Write ohne Response, automatischer Reconnect. Bixolon: Bluedroid-Classic-SPP-Master, Pairing-PIN, Kanal automatisch oder fest, Gerätesuche, automatischer Reconnect |
 | **Bixolon-Druck** | ESC/POS-Rasterbild (`GS v 0`, 203 dpi, 384 Punkte / 48 mm), Quell-Bitmap invertiert und zentriert; Label-Modus (`BS L L`, `CR`-Vorschub, Kalibrierung `BS L A`) oder Receipt-Modus (`BS L R`, `ESC J n` Vorschub in mm) |
 | **Mehrseitige Aufträge** | Jede Seite wird einzeln gedruckt und mit einem „Printing completed“-Status bestätigt |
@@ -123,7 +126,7 @@ Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der
 | **Ausrichtung** | Automatische Korrektur des 90°-Links-Drehs von BambuTagger/Bambuddy sowie manuell 0°, 90° rechts, 90° links |
 | **Einpassung** | Proportional (Seitenverhältnis, kein Hochskalieren) oder **Etikett füllen** (nutzt die volle nutzbare Breite und Höhe), mit einstellbarem Sicherheitsrand (0–5 mm) |
 | **Netzwerk** | DHCP-Hostname `bambutagger-labelbuddy`, mDNS (`bambutagger-labelbuddy.local`, `_pdl-datastream._tcp`) im CT221B-Modus, Fallback-Access-Point bei fehlendem WLAN. Im Bixolon-Modus ist mDNS wegen des knappen RAMs deaktiviert (Hostname per DHCP/Router-DNS oder IP verwenden) |
-| **GitHub-OTA** | Firmware-Update direkt aus dem neuesten GitHub-Release: Version prüfen, `firmware.bin` mit Fortschrittsanzeige laden, SHA-256 gegen `firmware.json` prüfen, in den OTA-Slot schreiben und neu starten |
+| **GitHub-OTA** | Firmware-Update direkt aus dem neuesten GitHub-Release: Version prüfen, `firmware.bin` (Atom Lite) bzw. `firmware-s3.bin` (ESP32-S3 SuperMini) mit Fortschrittsanzeige laden, SHA-256 gegen `firmware.json` / `firmware-s3.json` prüfen, in den OTA-Slot schreiben und neu starten |
 | **Bedienung** | RGB-LED für Status, Taste für BLE-Reconnect (kurz) und Werksreset (5 s) |
 
 ---
@@ -147,6 +150,8 @@ Danach **Test print** in BambuTagger/Bambuddy oder **Testetikett senden** in der
         Service 49535343-fe7d-4ae5-…     ESC/POS GS v 0 (203 dpi, 384 Punkte)
         TSPL BITMAP / PRINT              Label- oder Receipt-Modus
 ```
+
+Das Diagramm zeigt beide Pfade des Atom Lite; im ESP32-S3-SuperMini-Build ist der Bluedroid-Classic-/Bixolon-Zweig nicht enthalten, es bleibt nur der CT221B-/NimBLE-Pfad.
 
 ### Warum kein PSRAM nötig ist
 
@@ -206,11 +211,12 @@ zusammen mit Einpassung und Rand auf der Seite **Bluetooth-Drucker** in der Kart
 
 ## Hardware und Voraussetzungen
 
-* **M5Stack Atom Lite** (ESP32-PICO-D4, 4 MB Flash, kein PSRAM)
-* **Zielgerät (eines von beiden, im WebUI umschaltbar):**
-  * **Clabel/ChiTeng CT221B** (203 dpi, max. 48 mm Druckbreite, Bluetooth LE / TSPL)
-  * **Bixolon SPP-R200II** (203 dpi, max. 48 mm Druckbreite, Bluetooth Classic SPP / ESC/POS, Label- oder 58-mm-Receipt-Papier)
-* USB-C-Datenkabel für den Atom Lite (Stromversorgung + Flashen)
+* **M5Stack Atom Lite** (ESP32-PICO-D4, 4 MB Flash, kein PSRAM) – BLE und Bluetooth Classic; erforderlich für den Bixolon SPP-R200II
+* **oder ESP32-S3 SuperMini** (ESP32-S3, 4 MB Flash, kein PSRAM, natives USB) – nur BLE; unterstützt den Clabel CT221B, nicht den Bixolon SPP-R200II (kein Bluetooth Classic auf dem ESP32-S3)
+* **Zielgerät:**
+  * **Clabel/ChiTeng CT221B** (203 dpi, max. 48 mm Druckbreite, Bluetooth LE / TSPL) – Atom Lite und ESP32-S3 SuperMini
+  * **Bixolon SPP-R200II** (203 dpi, max. 48 mm Druckbreite, Bluetooth Classic SPP / ESC/POS, Label- oder 58-mm-Receipt-Papier) – nur M5Stack Atom Lite
+* USB-C-Datenkabel für Atom Lite / ESP32-S3 SuperMini (Stromversorgung + Flashen)
 * 2,4-GHz-WLAN (der ESP32 kann kein 5-GHz-WLAN)
 * Passende Rolle, z. B. CT221B 50 × 30 mm Gap-Etiketten oder Bixolon 40 × 30 mm Etiketten / 58-mm-Endlospapier
 * BambuTagger/Bambuddy mit Labelprinter-Unterstützung oder ein anderer QL-600-Rasterclient
@@ -230,8 +236,9 @@ zusammen mit Einpassung und Rand auf der Seite **Bluetooth-Drucker** in der Kart
 
 ### Taste
 
-* **Kurz drücken:** Bluetooth-Verbindung (BLE bei CT221B bzw. SPP bei Bixolon) trennen und neu aufbauen.
+* **Kurz drücken:** Bluetooth-Verbindung (BLE bei CT221B bzw. SPP bei Bixolon am Atom Lite) trennen und neu aufbauen.
 * **5 Sekunden halten:** Konfiguration löschen (WLAN, Bluetooth-Adressen, Druckparameter) und neu starten → Einrichtungsmodus.
+* **Pins:** Atom Lite RGB-LED GPIO 27, Taste GPIO 39. ESP32-S3 SuperMini onboard-WS2812-LED GPIO 48, BOOT-Taste GPIO 0. Bei Board-Varianten lassen sich die Pins mit den Build-Flags `-DLABELBUDDY_LED_PIN=...` und `-DLABELBUDDY_BUTTON_PIN=...` überschreiben.
 
 ---
 
@@ -242,32 +249,41 @@ zusammen mit Einpassung und Rand auf der Seite **Bluetooth-Drucker** in der Kart
 Voraussetzungen: [PlatformIO](https://platformio.org/) (VS Code-Erweiterung oder CLI).
 
 ```bash
+# M5Stack Atom Lite (ESP32-PICO-D4)
 pio run -e atom -t upload
+# ESP32-S3 SuperMini
+pio run -e supermini -t upload
 ```
 
 Alternativ mit explizitem Port:
 
 ```bash
 pio run -e atom -t upload --upload-port COM5
+pio run -e supermini -t upload --upload-port COM5
 ```
 
-Der Atom Lite wird über seinen USB-Serial-Bridge erkannt. Das Projekt ist auf `espressif32@6.8.0` (Arduino-Core 2.0.x),
-`NimBLE-Arduino 1.4.3` und `ArduinoJson 6.21.5` festgelegt; die RGB-LED wird direkt über einen dauerhaft
-konfigurierten RMT-Kanal angesteuert. Der Build nutzt die eigene Partitionstabelle `partitions_labelbuddy.csv`
-(zwei 2,03-MB-App-Slots à 2.031.616 Byte + 64 kB Reserve, NVS/OTA wie üblich) und passt mit der vereinten
-NimBLE-/Bluedroid-Classic-Firmware in die 4 MB Flash.
+Der Atom Lite wird über seinen USB-Serial-Bridge erkannt, der ESP32-S3 SuperMini über seine native USB-CDC-Schnittstelle
+(BOOT/GPIO0 beim Einstecken halten, falls der SuperMini nicht erscheint). Das Projekt ist auf `espressif32@6.8.0`
+(Arduino-Core 2.0.x), `NimBLE-Arduino 1.4.3` und `ArduinoJson 6.21.5` festgelegt; die RGB-LED wird direkt über einen
+dauerhaft konfigurierten RMT-Kanal angesteuert. Beide Builds nutzen die Partitionstabelle `partitions_labelbuddy.csv`
+(zwei 2,03-MB-App-Slots à 2.031.616 Byte + 64 kB Reserve, NVS/OTA wie üblich) und passen in die 4 MB Flash.
+Der Atom-Lite-Build enthält die vereinte NimBLE-/Bluedroid-Classic-Firmware (~2,03 MB); im ESP32-S3-SuperMini-Build
+ist der Classic-SPP-Zweig nicht enthalten und die Firmware ist deutlich kleiner (~1,3 MB).
 
-> **Einmaliger USB-/Factory-Flash ab v1.4.0:** Die ältere `min_spiffs.csv` hat nur 1.966.080-Byte-App-Slots; die
-> vereinte Firmware (ca. 2,02 MB) ist größer. Deshalb muss v1.4.0 einmalig per USB (`pio run -e atom -t upload`)
+> **Einmaliger USB-/Factory-Flash ab v1.4.0 (Atom Lite):** Die ältere `min_spiffs.csv` hat nur 1.966.080-Byte-App-Slots; die
+> vereinte Atom-Lite-Firmware (ca. 2,02 MB) ist größer. Deshalb muss v1.4.0 einmalig per USB (`pio run -e atom -t upload`)
 > oder mit dem Factory-Image `BambuTagger-LabelBuddy.bin` ab Adresse `0x0` geflasht werden. Danach funktioniert
 > GitHub-OTA wieder normal, weil die neue Partitionstabelle mitgeflasht ist.
 
 Fertige Binaries liegen nach dem Build unter:
 
 ```text
-.pio/build/atom/firmware.bin       (App, ab 0x10000)
-.pio/build/atom/bootloader.bin     (ab 0x1000)
-.pio/build/atom/partitions.bin     (ab 0x8000)
+.pio/build/atom/firmware.bin          (Atom Lite App, ab 0x10000)
+.pio/build/atom/bootloader.bin        (Atom Lite Bootloader, ab 0x1000)
+.pio/build/atom/partitions.bin        (Partitionstabelle, ab 0x8000)
+.pio/build/supermini/firmware.bin     (ESP32-S3 SuperMini App, ab 0x10000)
+.pio/build/supermini/bootloader.bin   (ESP32-S3 SuperMini Bootloader, ab 0x0)
+.pio/build/supermini/partitions.bin   (Partitionstabelle, ab 0x8000)
 ```
 
 ### GitHub-Release (GitHub Action)
@@ -280,22 +296,26 @@ automatisch zu jedem **veröffentlichten GitHub-Release**:
 2. Die Action läuft automatisch und führt aus:
    * Host-Unit-Tests (`455 checks, 0 failures`)
    * Prüfung, ob Logo/Favicons in `src/web_assets.*` aktuell sind
-   * Firmware-Build für `m5stack-atom` inkl. Versionsstempel aus dem Tag (`scripts/version.py` → `src/build_version.h`)
-   * Factory-Image, App-Image und OTA-Manifest (`firmware.json` mit Version, Größe und SHA-256)
+   * Firmware-Builds für `m5stack-atom` (`env:atom`) und `esp32-s3-supermini` (`env:supermini`) inkl. Versionsstempel aus dem Tag (`scripts/version.py` → `src/build_version.h`)
+   * Factory-Images, App-Images und OTA-Manifeste für beide Varianten (jeweils Version, Größe und SHA-256)
    * Anhängen der Dateien an das Release
 3. Am Release hängen anschließend:
 
-| Datei | Inhalt | Flash-Adresse |
-| --- | --- | --- |
-| `BambuTagger-LabelBuddy.bin` | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
-| `firmware.bin` | Nur App-Image (für GitHub-OTA und manuelles Flashen) | `0x10000` |
-| `firmware.json` | OTA-Manifest: Version, Dateigröße und SHA-256 von `firmware.bin` | – |
-| `SHA256SUMS.txt` | SHA-256-Prüfsummen aller Release-Dateien | – |
+| Datei | Ziel | Inhalt | Flash-Adresse |
+| --- | --- | --- | --- |
+| `BambuTagger-LabelBuddy.bin` | M5Stack Atom Lite | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
+| `firmware.bin` | M5Stack Atom Lite | Nur App-Image (GitHub-OTA und manuelles Flashen) | `0x10000` |
+| `firmware.json` | M5Stack Atom Lite | OTA-Manifest: Version, Dateigröße und SHA-256 von `firmware.bin` | – |
+| `BambuTagger-LabelBuddy-S3.bin` | ESP32-S3 SuperMini | Factory-Image: Bootloader + Partitionstabelle + `boot_app0` + App | `0x0` |
+| `firmware-s3.bin` | ESP32-S3 SuperMini | Nur App-Image (GitHub-OTA und manuelles Flashen) | `0x10000` |
+| `firmware-s3.json` | ESP32-S3 SuperMini | OTA-Manifest: Version, Dateigröße und SHA-256 von `firmware-s3.bin` | – |
+| `SHA256SUMS.txt` | beide | SHA-256-Prüfsummen aller Release-Dateien | – |
 
 Factory-Image per esptool flashen (z. B. im Download-Ordner):
 
 ```bash
 python -m esptool --chip esp32 write-flash 0x0 BambuTagger-LabelBuddy.bin
+python -m esptool --chip esp32s3 write-flash 0x0 BambuTagger-LabelBuddy-S3.bin
 ```
 
 Die Action kann auch manuell über **Actions → Release Firmware → Run workflow** gestartet werden. Dann wird kein
@@ -304,6 +324,7 @@ Lokal lässt sich die Version für einen Build über die Umgebungsvariable setze
 
 ```bash
 LABELBUDDY_VERSION=v1.2.3 pio run -e atom
+LABELBUDDY_VERSION=v1.2.3 pio run -e supermini
 ```
 
 Ohne Tag/Umgebungsvariable meldet ein lokaler Build `0.0.0-dev`.
@@ -311,51 +332,61 @@ Ohne Tag/Umgebungsvariable meldet ein lokaler Build `0.0.0-dev`.
 ### GitHub-OTA (Firmware-Update aus der Weboberfläche)
 
 Die Firmware kann sich direkt aus dem neuesten **veröffentlichten GitHub-Release** aktualisieren – ohne USB-Kabel und
-ohne PlatformIO. In der Weboberfläche gibt es dafür die Karte **Firmware-Update (GitHub)**:
+ohne PlatformIO. Jeder Build nutzt sein eigenes Asset-Paar im Release, sodass Atom Lite und ESP32-S3 SuperMini
+niemals gegenseitig die Firmware installieren:
 
-1. **Nach Update suchen** lädt `firmware.json` über die stabile GitHub-Release-URL
-   `https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.json` (kein API-Token, kein
-   API-Ratelimit, kein großes Release-JSON auf dem Atom Lite) und vergleicht die Version mit der installierten
-   Firmware (`LABELBUDDY_VERSION`).
-2. **Auf vX.Y.Z aktualisieren** lädt `firmware.bin` über
-   `…/releases/latest/download/firmware.bin` (nur das App-Image) in den inaktiven OTA-Slot, berechnet während des
-   Downloads die SHA-256-Prüfsumme und vergleicht sie mit `firmware.json`.
-3. Nur wenn Größe und Prüfsumme exakt passen, wird das Image mit `Update.end(true)` als bootfähig markiert und der
-   Atom Lite startet neu. Bei jedem Fehler (Abbruch, Hash-Abweichung, Flash-Fehler) wird der OTA-Slot verworfen und die
-   bisherige Firmware läuft weiter.
+| Build | Manifest | App-Image |
+| --- | --- | --- |
+| M5Stack Atom Lite (`env:atom`) | `firmware.json` | `firmware.bin` |
+| ESP32-S3 SuperMini (`env:supermini`) | `firmware-s3.json` | `firmware-s3.bin` |
+
+In der Weboberfläche gibt es dafür die Karte **Firmware-Update (GitHub)**:
+
+1. **Nach Update suchen** lädt das Manifest des Builds über die stabile GitHub-Release-URL
+   `https://github.com/VID-PRO/BambuTagger-LabelBuddy/releases/latest/download/firmware.json` (Atom Lite) bzw.
+   `…/firmware-s3.json` (ESP32-S3 SuperMini) (kein API-Token, kein API-Ratelimit, kein großes Release-JSON auf dem
+   Gerät) und vergleicht die Version mit der installierten Firmware (`LABELBUDDY_VERSION`).
+2. **Auf vX.Y.Z aktualisieren** lädt das passende App-Image (`firmware.bin` bzw. `firmware-s3.bin`) über
+   `…/releases/latest/download/<Datei>` (nur das App-Image) in den inaktiven OTA-Slot, berechnet während des
+   Downloads die SHA-256-Prüfsumme und vergleicht sie mit dem Manifest.
+3. Nur wenn Größe, Prüfsumme und das `file`-Feld des Manifests exakt passen, wird das Image mit `Update.end(true)` als
+   bootfähig markiert und das Gerät startet neu. Bei jedem Fehler (Abbruch, Hash-Abweichung, Flash-Fehler) wird der
+   OTA-Slot verworfen und die bisherige Firmware läuft weiter.
 
 Voraussetzungen und Verhalten:
 
 * Das Gerät muss im **WLAN (STA) mit Internetzugang** sein; im reinen Konfigurations-AP ist OTA nicht möglich.
-* Das Release muss mit dem Release-Workflow gebaut worden sein und `firmware.json` + `firmware.bin` enthalten.
+* Das Release muss mit dem Release-Workflow gebaut worden sein und das passende Manifest samt App-Image enthalten
+  (`firmware.json` + `firmware.bin` bzw. `firmware-s3.json` + `firmware-s3.bin`).
   Solange es kein veröffentlichtes Release (oder kein Manifest darin) gibt, meldet die Suche
-  „Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)“.
-* Die Partitionstabelle `partitions_labelbuddy.csv` stellt zwei 2.031.616-Byte-App-Slots für die vereinte
-  NimBLE-/Bluedroid-Classic-Firmware bereit. Ein OTA-Update aus einer älteren Version mit `min_spiffs.csv`
+  „Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)“ (der S3-Build sucht nach `firmware-s3.json`).
+* Beide Varianten nutzen die Partitionstabelle `partitions_labelbuddy.csv` mit zwei 2.031.616-Byte-App-Slots. Der
+  Atom-Lite-Build enthält die vereinte NimBLE-/Bluedroid-Classic-Firmware; beim S3-Build ist der Classic-Zweig nicht
+  enthalten und die Firmware deutlich kleiner. Ein OTA-Update aus einer älteren Atom-Lite-Version mit `min_spiffs.csv`
   (1.966.080 Byte pro Slot) ist wegen der Größe nicht möglich → einmalig per USB/Factory-Image flashen.
 * Während Suche/Download/Installation pausiert der Druckdienst und die aktive Bluetooth-Verbindung wird getrennt
   (schafft RAM für TLS). Im **CT221B-Modus** bleibt BLE bei einer Update-Suche aktiv und wird nur für den Download
-  getrennt; im **Bixolon-Modus** wird Bluedroid Classic vor dem TLS-Zugriff beendet und der BT-Speicher freigegeben.
-  Nach einer Update-Suche in diesem Modus startet der Atom Lite kurz neu (das Ergebnis bleibt im RTC-Speicher
+  getrennt; im **Bixolon-Modus (nur Atom Lite)** wird Bluedroid Classic vor dem TLS-Zugriff beendet und der BT-Speicher
+  freigegeben. Nach einer Update-Suche in diesem Modus startet das Gerät kurz neu (das Ergebnis bleibt im RTC-Speicher
   sichtbar), beim eigentlichen Update erfolgt der Neustart in die neue Firmware. Bluetooth wird danach automatisch
   wieder aufgebaut. Konfigurations-speichern, Testdruck und manueller Neustart sind währenddessen gesperrt.
 * Der Fortschritt (Prozentbalken) und die Statusmeldung werden alle 2 s über `/api/status` aktualisiert; nach einem
   erfolgreichen Update lädt die Seite automatisch neu und zeigt die neue Version.
 * API-Endpunkte: `POST /api/ota/check` und `POST /api/ota/update` (nur mit WLAN-Verbindung und ohne laufenden Druck).
 * Integrität: Das Manifest kommt über HTTPS von GitHub; die ESP32-TLS-Verbindung prüft das Serverzertifikat derzeit
-  nicht (`setInsecure()`), die eigentliche Absicherung gegen Übertragungsfehler ist die SHA-256-Prüfung gegen
-  `firmware.json` aus demselben Release. Es gibt keine kryptografische Signatur der Firmware – ein kompromittiertes
+  nicht (`setInsecure()`), die eigentliche Absicherung gegen Übertragungsfehler ist die SHA-256-Prüfung gegen das
+  Varianten-Manifest aus demselben Release. Es gibt keine kryptografische Signatur der Firmware – ein kompromittiertes
   GitHub-Konto könnte ein anderes Image veröffentlichen.
 
 ### Ersteinrichtung
 
-1. Atom Lite per USB mit Strom versorgen. Beim ersten Start gibt es keine WLAN-Daten → er öffnet den Access Point.
+1. Atom Lite oder ESP32-S3 SuperMini per USB mit Strom versorgen. Beim ersten Start gibt es keine WLAN-Daten → das Gerät öffnet den Access Point.
 2. Mit Smartphone/PC verbinden:
    * **SSID:** `BambuTagger-LabelBuddy`
    * **Passwort:** `987654321` (wie beim BambuTagger-Gateway)
    * **Webseite:** `http://192.168.4.1/` (Captive Portal öffnet sich meist automatisch)
 3. In der Weboberfläche WLAN auswählen (2,4 GHz!), Passwort eingeben, Einstellungen prüfen und **Speichern & neu starten**.
-4. Nach dem Neustart verbindet sich der Atom Lite mit dem WLAN und meldet sich beim DHCP-Server mit dem Hostnamen
+4. Nach dem Neustart verbindet sich das Gerät mit dem WLAN und meldet sich beim DHCP-Server mit dem Hostnamen
    `bambutagger-labelbuddy` an (im Router sichtbar). Die IP-Adresse steht danach in der Weboberfläche, im Router
    oder im seriellen Log (115200 Baud); mDNS läuft unter `bambutagger-labelbuddy.local`.
 5. Schlägt die WLAN-Verbindung fehl, startet nach 15 Sekunden automatisch wieder der Access Point `BambuTagger-LabelBuddy`
@@ -372,7 +403,7 @@ Voraussetzungen und Verhalten:
 | Feld | Wert |
 | --- | --- |
 | **Printer type** | Brother QL (network) |
-| **Address** | `<IP-des-Atom-Lite>:9100`, z. B. `192.168.1.50:9100` (oder `bambutagger-labelbuddy.local:9100`, wenn mDNS aufgelöst wird) |
+| **Address** | `<IP-des-Geräts>:9100`, z. B. `192.168.1.50:9100` (oder `bambutagger-labelbuddy.local:9100`, wenn mDNS aufgelöst wird) |
 | **Model** | **QL-600** |
 | **Loaded tape** | Muss **exakt** dem virtuellen Band in der BambuTagger-LabelBuddy-Weboberfläche entsprechen |
 
@@ -401,7 +432,7 @@ Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 �
 
 ### Bixolon SPP-R200II einrichten
 
-1. Auf der Seite **Bluetooth-Drucker** als Zielgerät **Bixolon SPP-R200II – Bluetooth Classic SPP / ESC/POS** wählen.
+1. Auf der Seite **Bluetooth-Drucker** als Zielgerät **Bixolon SPP-R200II – Bluetooth Classic SPP / ESC/POS** wählen. Dieses Zielgerät ist nur beim M5Stack Atom Lite verfügbar; der ESP32-S3 SuperMini hat kein Bluetooth Classic und bietet es nicht an.
 2. Bluetooth-Adresse eintragen. Sie steht im Selbsttest des Druckers (Bluetooth BD address) oder lässt sich über
    **Bluetooth-Geräte suchen** in der Weboberfläche ermitteln; ein Klick auf einen Treffer übernimmt die Adresse.
    Pairing-PIN ist standardmäßig `0000` (anpassbar), SPP-Kanal `0` ermittelt den Kanal automatisch per SDP.
@@ -420,7 +451,7 @@ Medien-Setup an. In BambuTagger/Bambuddy eine Rolle mit 30 mm Länge (z. B. 50 �
 
 ## Weboberfläche
 
-Die Seite ist unter `http://<IP-des-Atom-Lite>/` erreichbar, funktioniert ohne externe Ressourcen und folgt dem
+Die Seite ist unter `http://<IP-des-Geräts>/` erreichbar, funktioniert ohne externe Ressourcen und folgt dem
 Look &amp; Feel des **BambuTagger-Gateway**: dunkle Flächen, Mint-Akzent, Sidebar mit Logo und Navigation, große
 Hero-Überschriften, Karten mit Eyebrow/Title und eine Live-Status-Leiste rechts (auf schmalen Bildschirmen ausblendet).
 Logo und Favicon sind direkt in die Firmware eingebettet (`Logo/bambutagger.png` für die Sidebar,
@@ -526,7 +557,7 @@ PRINT 1,1
 * **BLE-Service:** `49535343-fe7d-4ae5-8fa9-9fafd205e455`; Write `…-8841-43f4-a8d4-ecbe34729bb3` (Fallback `…-aca3-481c-91ec-d85e28a60318`),
   Notify `…-1e4d-4bd9-ba61-23c647249616`. Nach dem Verbinden wird der Clabel-Handshake `DD 00 05 04 00 00 E5 DD`
   und eine Statusabfrage `DD 00 05 03 00 00 E5 DD` gesendet. Status-/Akku-Frames werden passiv ausgewertet.
-* **MTU:** Der Atom Lite wünscht sich 247 Byte; nutzbar sind `MTU − 3` (max. 244) pro Write ohne Response.
+* **MTU:** Das Gerät wünscht sich 247 Byte; nutzbar sind `MTU − 3` (max. 244) pro Write ohne Response.
   Bei kleiner MTU wird automatisch in kleinere Stücke zerlegt; der Druck dauert dann länger.
 
 ### Bixolon SPP-R200II (Bluetooth Classic SPP → ESC/POS)
@@ -630,9 +661,10 @@ pio run -e atom
 ## Projektstruktur
 
 ```text
-platformio.ini              PlatformIO-Umgebung (Atom Lite, Bibliotheksversionen)
-partitions_labelbuddy.csv   Partitionstabelle: zwei 2,03-MB-OTA-Slots für NimBLE + Bluedroid Classic
+platformio.ini              PlatformIO-Umgebungen: env:atom (Atom Lite) und env:supermini (ESP32-S3 SuperMini)
+partitions_labelbuddy.csv   Partitionstabelle: zwei 2,03-MB-OTA-Slots (beide Board-Varianten)
 src/
+  board.h                   Board-Auswahl: Classic-BT-Flag, LED-/Tasten-Pins, OTA-Assetnamen
   main.cpp                  Setup, Loop, RGB-LED, Taste, Werksreset
   config.h/.cpp             Konfiguration (NVS/Preferences), Validierung
   network.h/.cpp            WLAN-STA, Fallback-AP, Captive-Portal-DNS, mDNS
@@ -640,7 +672,7 @@ src/
   web_page.h                eingebettete Weboberfläche (HTML/CSS/JS, deutsch; Karten-Layout)
   web_assets.h/.cpp         eingebettetes BambuTagger-Logo und Favicons (PROGMEM, generiert)
   ble_printer.h/.cpp        NimBLE-Central für CT221B, Scan/Connect, BLE-Writes, Benachrichtigungen
-  bixolon_printer.h/.cpp    Bluedroid-Classic-SPP-Master, Pairing, Scan, ESC/POS-Druck, OTA-Freigabe
+  bixolon_printer.h/.cpp    Bluedroid-Classic-SPP-Master; auf dem ESP32-S3 zu sicheren No-op-Stubs kompiliert
   bixolon_protocol.h/.cpp   ESC/POS-Rasterheader/-zeilen/-footer und Bixolon-Befehle (Arduino-frei)
   print_server.h/.cpp       TCP-Port 9100, QL-Handler, Zielgerät-Dispatch, Status, Testdruck
   ota.h/.cpp                GitHub-Release-OTA: Manifest, SHA-256, Update.h, Fortschritt, Bixolon-Check
@@ -650,8 +682,8 @@ src/
   version.h                 Versions-Fallback (build_version.h wird generiert)
   led-RMT-Treiber           in main.cpp (WS2812/SK6812 direkt über RMT, ohne Adafruit NeoPixel)
 scripts/version.py          PlatformIO-Extra-Script: Version aus Release-Tag/Git-Tag
-scripts/make_manifest.py    erzeugt dist/firmware.json (Version, Größe, SHA-256) für OTA
-.github/workflows/release.yml  GitHub Action: Tests, Build, Factory-Image, OTA-Manifest, Release-Anhang
+scripts/make_manifest.py    erzeugt dist/firmware.json (Atom) bzw. dist/firmware-s3.json (S3) für OTA
+.github/workflows/release.yml  GitHub Action: Tests, Builds beider Boards, Factory-Images, OTA-Manifeste, Release-Anhang
 test/test_core.cpp          Host-Unit-Tests (inkl. Ausrichtung/Skalierung)
 tools/send_test_job.py      QL-600-Testauftrag per TCP senden
 tools/embed_assets.py       Logo/Favicons aus Logo/ in src/web_assets.* einbetten
@@ -668,7 +700,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | --- | --- |
 | Webseite nicht erreichbar | Nach dem Flashen `BambuTagger-LabelBuddy` / `bambutagger-labelbuddy` verbinden und `http://192.168.4.1/` öffnen. Nach WLAN-Verbindung die IP im Router suchen; `bambutagger-labelbuddy.local` versuchen. 5-GHz-WLAN wird nicht unterstützt. |
 | BambuTagger meldet „Label printer not reachable“ | Falsche IP/Port, anderes WLAN, Port 9100 blockiert. IP in der Weboberfläche mit der Adresse in BambuTagger vergleichen. |
-| „Printer reports: printer turned off, communication error“ | Der Atom Lite hat keine BLE-Verbindung zum CT221B. CT221B einschalten, in Reichweite bringen, Weboberfläche → **Verbindung neu aufbauen** oder **BLE-Adresse vergessen**. Protokoll prüfen: „CT221B nicht gefunden“ → Namensfilter anpassen. |
+| „Printer reports: printer turned off, communication error“ | Das Gerät hat keine BLE-Verbindung zum CT221B. CT221B einschalten, in Reichweite bringen, Weboberfläche → **Verbindung neu aufbauen** oder **BLE-Adresse vergessen**. Protokoll prüfen: „CT221B nicht gefunden“ → Namensfilter anpassen. |
 | „The printer has … tape loaded, the settings say …“ | Virtuelles Band auf der Seite QL-600 ≠ „Loaded tape“ in BambuTagger/Bambuddy. Beide auf denselben Wert stellen. |
 | „The label printer did not confirm all labels“ | BLE-Übertragung wurde unterbrochen oder war zu langsam. Abstand verringern, Störquellen (USB-3.0, viele WLAN-Clients) reduzieren, Protokoll ansehen. Bei sehr kleinen MTU dauert ein Etikett länger. |
 | Etikett wird schief/versetzt/zu lang gedruckt | `SIZE`/`GAP` passt nicht zur eingelegten Rolle → **Medien-Setup mitsenden** ausschalten, CT221B mit Doppelklick auf Power neu kalibrieren. Rollenbreite/Druckbreite/Höhe/Lücke prüfen. |
@@ -683,9 +715,11 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 | Bixolon-Modus: Weboberfläche reagiert träge | Bluedroid Classic belegt viel RAM; während Verbindungsaufbau/Gerätesuche oder OTA kann die Seite kurz nicht erreichbar sein. Nach wenigen Sekunden neu laden. |
 | Erstes Drucken nach dem Start schlägt fehl | Der erste BLE-Scan dauert ca. 4–5 s. Nach dem Booten kurz warten, bis die LED grün ist bzw. die Weboberfläche „Verbunden“ zeigt. |
 | Testetikett wird gedruckt, aber BambuTagger nicht | Dann funktioniert die BLE-Strecke; Problem liegt bei TCP/Band-Einstellungen. Virtuelles Band und BambuTagger-Medium abgleichen, IP/Port prüfen. |
+| Bixolon-Ziel fehlt beim ESP32-S3 SuperMini | Erwartet: Der ESP32-S3 hat kein Bluetooth Classic. Mit dem ESP32-S3 SuperMini den Clabel CT221B nutzen oder für den Bixolon SPP-R200II einen M5Stack Atom Lite verwenden. |
+| ESP32-S3 SuperMini wird zum USB-Flashen nicht erkannt | BOOT-Taste (GPIO0) beim Einstecken gedrückt halten, um in den Download-Modus zu gelangen, und ein datenfähiges USB-C-Kabel verwenden. Das Board erscheint als nativer USB-CDC-Port. |
 | Kein Zugriff auf `bambutagger-labelbuddy.local` | mDNS wird nicht von allen Systemen aufgelöst. IP-Adresse verwenden. |
-| OTA: „Kein GitHub-Release oder keine firmware.json gefunden (HTTP 404)“ | Es gibt noch kein veröffentlichtes Release oder dem Release fehlen `firmware.json`/`firmware.bin`. Ein Release mit Tag `vX.Y.Z` anlegen und veröffentlichen; die Release-Action muss die Dateien anhängen. |
-| OTA: „firmware.json nicht lesbar“ oder „Download fehlgeschlagen (HTTP 5xx)“ | Manifest/Asset unvollständig oder GitHub gerade nicht erreichbar. Release prüfen und Update erneut starten; die alte Firmware bleibt in jedem Fehlerfall aktiv. |
+| OTA: „Kein GitHub-Release oder keine firmware.json / firmware-s3.json gefunden (HTTP 404)“ | Es gibt noch kein veröffentlichtes Release oder dem Release fehlt das passende Manifest-/App-Paar (`firmware.json`/`firmware.bin` für Atom Lite, `firmware-s3.json`/`firmware-s3.bin` für ESP32-S3 SuperMini). Ein Release mit Tag `vX.Y.Z` anlegen und veröffentlichen; die Release-Action muss die Dateien anhängen. |
+| OTA: „firmware.json nicht lesbar“ / „firmware-s3.json nicht lesbar“ oder „Download fehlgeschlagen (HTTP 5xx)“ | Manifest/Asset unvollständig oder GitHub gerade nicht erreichbar. Release prüfen und Update erneut starten; die alte Firmware bleibt in jedem Fehlerfall aktiv. |
 | OTA: Hash-Fehler | Zwischen Manifest- und Firmware-Download wurde ein neues Release veröffentlicht oder der Download war unvollständig. Erneut suchen und installieren. |
 | OTA-Button ausgegraut / „Waehrend eines Druckauftrags…“ | Gerade läuft ein Druck- oder Testauftrag bzw. ein anderes OTA. Warten, bis die Karte „Druckbereit“ zeigt, und erneut versuchen. |
 
@@ -696,12 +730,12 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 * Max. **48 mm** Druckbreite (384 Punkte) und 203 dpi bei CT221B und Bixolon SPP-R200II; 62-mm-QL-Designs werden verkleinert.
 * Kein Schneiden (weder CT221B noch SPP-R200II haben einen Cutter); QL-Schneidbefehle werden ignoriert.
 * Kein 2-Farb-Druck, kein ESC/P-Textmodus, kein P-touch-Template-Modus.
-* CT221B (BLE/NimBLE) und Bixolon (Bluetooth Classic/Bluedroid) sind pro Start exklusiv; Umschalten erfordert einen Neustart.
+* CT221B (BLE/NimBLE) und Bixolon (Bluetooth Classic/Bluedroid) sind pro Start exklusiv; Umschalten erfordert einen Neustart. Der **ESP32-S3 SuperMini** hat kein Bluetooth Classic und unterstützt daher **nur den CT221B**; der Bixolon SPP-R200II benötigt einen M5Stack Atom Lite.
 * Nur ein TCP-Client gleichzeitig (wie beim echten QL-600); weitere Verbindungen warten in der Warteschlange.
 * Der erste BLE-Verbindungsaufbau kann einige Sekunden dauern; bei sehr langer Etikettenhöhe (bis 250 mm) entsprechend
   länger für die BLE-Übertragung.
 * Keine Authentifizierung auf Port 9100 oder der Weboberfläche.
-* GitHub-OTA prüft die SHA-256-Prüfsumme gegen `firmware.json` aus dem Release, aber nicht die TLS-Zertifikatskette
+* GitHub-OTA prüft die SHA-256-Prüfsumme gegen das Varianten-Manifest (`firmware.json` / `firmware-s3.json`) aus dem Release, aber nicht die TLS-Zertifikatskette
   des GitHub-Servers und besitzt keine eigene kryptografische Signatur (siehe Abschnitt GitHub-OTA).
 * Der komplette Pfad (TCP-Status, QL-Rasterparser, Konverter, BLE-Übertragung, Testetikett) wurde auf einem
   M5Stack Atom Lite mit einem CT221B-R2RF verifiziert. Die Einbindung in eine konkrete BambuTagger-/Bambuddy-Instanz
@@ -712,7 +746,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 
 ## Sicherheit
 
-* Port 9100 ist ein ungeschützter Rohdrucker-Port. Der Atom Lite und der CT221B gehören in ein vertrauenswürdiges
+* Port 9100 ist ein ungeschützter Rohdrucker-Port. Das Gerät und der CT221B gehören in ein vertrauenswürdiges
   Heim-/Werkstattnetz, nicht ins Internet.
 * Die Weboberfläche ist nicht passwortgeschützt; sie zeigt ebenfalls das WLAN-Passwort nicht an, erlaubt aber
   Änderungen. Zugriff über Router-/Firewall-Regeln einschränken, wenn nötig.
@@ -730,7 +764,7 @@ Logo oder Favicon geändert? Dateien in `Logo/` austauschen und `python tools/em
 * [`gleb64/ct221b-linux-driver`](https://github.com/gleb64/ct221b-linux-driver) und
   [`DFC1990/flutter_label_printer_kit`](https://github.com/DFC1990/flutter_label_printer_kit) für TSPL-Bitmap,
   CT221B-BLE-Service und Status-Frames.
-* M5Stack für die Atom-Lite-Dokumentation.
+* M5Stack für die Atom-Lite-Dokumentation und Espressif für die ESP32-S3-Dokumentation.
 
 ## Lizenz
 

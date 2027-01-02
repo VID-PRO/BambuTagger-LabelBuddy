@@ -1,6 +1,8 @@
 #include "config.h"
 
 #include <Arduino.h>
+
+#include "board.h"
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <string.h>
@@ -106,6 +108,9 @@ bool configValidate(const AppConfig& c, char* err, size_t errLen) {
   if (!labelbuddy::findTapeSpec(c.qlTape)) return fail("Unbekanntes virtuelles QL-Band.");
   if (strlen(c.btName) > sizeof(c.btName) - 1) return fail("Bluetooth-Namensfilter ist zu lang.");
   if (c.printerType > PRINTER_BIXOLON_SPP_R200II) return fail("Ungueltiges Zielgeraet.");
+  if (!LABELBUDDY_HAS_CLASSIC_BT && c.printerType == PRINTER_BIXOLON_SPP_R200II) {
+    return fail("Bixolon SPP-R200II (Bluetooth Classic) wird auf dieser Hardware nicht unterstuetzt.");
+  }
   char addr[20];
   if (!configNormalizeAddr(c.btAddr, addr, sizeof(addr))) return fail("CT221B-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
   if (!configNormalizeAddr(c.bixolonAddr, addr, sizeof(addr))) return fail("Bixolon-Adresse ist ungueltig (Format aa:bb:cc:dd:ee:ff).");
@@ -171,6 +176,7 @@ bool configLoad() {
   copyString(g_config.btName, sizeof(g_config.btName), doc["btName"] | "CT221B");
   copyString(g_config.btAddr, sizeof(g_config.btAddr), doc["btAddr"] | "");
   g_config.printerType = doc["printerType"] | static_cast<int>(PRINTER_CT221B);
+  if (!LABELBUDDY_HAS_CLASSIC_BT) g_config.printerType = PRINTER_CT221B;
   copyString(g_config.bixolonAddr, sizeof(g_config.bixolonAddr), doc["bixolonAddr"] | "");
   copyString(g_config.bixolonPin, sizeof(g_config.bixolonPin), doc["bixolonPin"] | "0000");
   g_config.bixolonChannel = doc["bixolonChannel"] | 0;
